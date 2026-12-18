@@ -1,5 +1,5 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
-import { createLandmarker, toKeypoints } from '../pose/landmarker';
+import { createLandmarker, monotonicMs, toKeypoints } from '../pose/landmarker';
 import type { PoseFrame } from '../pose/types';
 import { candidateWindows, findGolferSpot, findSwings, type DetectedSwing, type Spot } from './detect';
 
@@ -61,6 +61,7 @@ export async function scanLongVideo(
   async function run(times: number[], phase: ScanProgress['phase'], video: boolean): Promise<PoseFrame[]> {
     const landmarker = await createLandmarker('lite', video ? 'VIDEO' : 'IMAGE');
     const frames: PoseFrame[] = [];
+    const ms = monotonicMs();
     try {
       let i = 0;
       for await (const wrapped of sink.canvasesAtTimestamps(times)) {
@@ -69,7 +70,7 @@ export async function scanLongVideo(
         if (!wrapped) continue;
         const canvas = wrapped.canvas as HTMLCanvasElement;
         const res = video
-          ? landmarker.detectForVideo(canvas, Math.round(wrapped.timestamp * 1000))
+          ? landmarker.detectForVideo(canvas, ms(wrapped.timestamp))
           : landmarker.detect(canvas);
         frames.push({ t: wrapped.timestamp ?? t, people: res.landmarks.map(toKeypoints) });
         processed++;

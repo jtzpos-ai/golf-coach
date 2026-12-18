@@ -53,3 +53,16 @@ export function packLandmarks(lms: NormalizedLandmark[] | null, out: Float32Arra
     out[o + i * 4 + 3] = p ? p.visibility : 0;
   }
 }
+
+/**
+ * MediaPipe VIDEO mode rejects a frame whose timestamp isn't strictly greater
+ * than the previous one. Decoded clips can start with two frames that round to
+ * the same millisecond, so nudge forward when needed.
+ */
+export function monotonicMs(): (seconds: number) => number {
+  let last = -1;
+  return (seconds) => {
+    last = Math.max(last + 1, Math.round(seconds * 1000));
+    return last;
+  };
+}

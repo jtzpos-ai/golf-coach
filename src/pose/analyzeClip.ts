@@ -1,6 +1,6 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
 import { findGolferSpot, pickGolfer, type Spot } from '../segment/detect';
-import { createLandmarker, MP_LANDMARKS, MP_STRIDE, packLandmarks, toKeypoints } from './landmarker';
+import { createLandmarker, monotonicMs, MP_LANDMARKS, MP_STRIDE, packLandmarks, toKeypoints } from './landmarker';
 import type { PoseFrame } from './types';
 
 /** Golfer pose for every frame of a clip. */
@@ -38,9 +38,10 @@ export async function analyzeClip(
 
     const times: number[] = [];
     const people: Parameters<typeof toKeypoints>[0][][] = [];
+    const ms = monotonicMs();
     for await (const { canvas, timestamp } of sink.canvases()) {
       signal?.throwIfAborted();
-      const res = landmarker.detectForVideo(canvas as HTMLCanvasElement, Math.round(timestamp * 1000));
+      const res = landmarker.detectForVideo(canvas as HTMLCanvasElement, ms(timestamp));
       times.push(timestamp);
       people.push(res.landmarks.map((l) => l.map((p) => ({ ...p }))));
       onProgress?.(times.length, Math.max(estFrames, times.length));
