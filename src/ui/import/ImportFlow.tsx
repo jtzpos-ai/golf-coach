@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { analyzeClip } from '../../pose/analyzeClip';
 import { clipFrames } from '../../pose/clipFrames';
 import { detectPhases } from '../../phases/phases';
+import { computeMetrics } from '../../metrics/metrics';
 import type { Spot } from '../../segment/detect';
 import { cutClip, grabFrames } from '../../segment/clip';
 import { LONG_VIDEO_SECONDS, NoGolferError, scanLongVideo, videoDuration, type ScanProgress } from '../../segment/scan';
@@ -114,11 +115,16 @@ export function ImportFlow({ files, onClose }: { files: File[]; onClose: (saved:
         const video = await cutClip(c.file, c.start, c.end, signal);
         const pose = await analyzeClip(video, c.spot, (frame, frames) =>
           setStep({ kind: 'saving', done: i, total: kept.length, frame, frames }), signal);
+        const frames = clipFrames(pose);
+        const phases = detectPhases(frames);
+        const metrics = phases
+          ? computeMetrics(frames, phases, { angle, handedness: user.handedness, heightCm: user.heightCm, aspect: pose.aspect })
+          : null;
         await saveSwing(db, {
           id: newId(), sessionId: session.id, userId: user.id, angle, club,
           video, thumbnail: c.thumb, keyframes: [], pose,
           source: { name: c.file.name, start: c.start, end: c.end },
-          phases: detectPhases(clipFrames(pose)), metrics: null, createdAt: Date.now() + i,
+          phases, metrics, createdAt: Date.now() + i,
         });
       }
       onClose(kept.length);

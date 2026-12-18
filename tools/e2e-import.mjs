@@ -11,7 +11,7 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 const t0 = Date.now();
 const secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 
-await page.goto('https://localhost:5173/');
+await page.goto(process.env.APP_URL ?? 'https://localhost:5173/');
 await page.getByRole('button', { name: /揮桿/ }).last().click();
 await page.locator('input[type=file]').setInputFiles(video);
 

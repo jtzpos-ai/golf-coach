@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { drawSkeleton, frameAt } from '../../overlay/skeleton';
 import type { Swing } from '../../storage/types';
+import { computeMetrics, type MetricId } from '../../metrics/metrics';
+import { formatMetric, METRICS } from '../../metrics/definitions';
+import { clipFrames } from '../../pose/clipFrames';
+import { useStore } from '../store';
 
 const SPEEDS = [0.25, 0.5, 1];
 const PHASES = [
@@ -126,7 +130,43 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
       </div>
       {!pose && <p class="muted">這支揮桿還沒有姿勢資料。</p>}
 
+      <MetricsPanel swing={swing} />
+
       <button class="danger" onClick={onDelete}>刪除這支揮桿</button>
     </>
+  );
+}
+
+function MetricsPanel({ swing }: { swing: Swing }) {
+  const { users } = useStore();
+  const user = users.find((u) => u.id === swing.userId);
+  const metrics = useMemo(() => {
+    if (!swing.pose || !swing.phases || !user) return null;
+    return computeMetrics(clipFrames(swing.pose), swing.phases, {
+      angle: swing.angle, handedness: user.handedness, heightCm: user.heightCm, aspect: swing.pose.aspect,
+    });
+  }, [swing, user?.heightCm, user?.handedness]);
+
+  if (!metrics) return <p class="muted">這支揮桿找不到完整的揮桿動作，無法計算數據。</p>;
+  const ids = (Object.keys(METRICS) as MetricId[]).filter((id) => METRICS[id].angles.includes(swing.angle));
+
+  return (
+    <section class="card metrics">
+      <h2>揮桿數據</h2>
+      {!user?.heightCm && <p class="notice">在「設定」填上{user?.name}的身高，就能看到以公分計算的移動量。</p>}
+      {ids.map((id) => {
+        const v = metrics[id];
+        if (!v) return null;
+        return (
+          <div key={id} class={`metric ${v.reliable ? '' : 'unreliable'}`}>
+            <div class="metric-row">
+              <span>{METRICS[id].label}</span>
+              <strong>{formatMetric(id, v.value)}</strong>
+            </div>
+            <div class="muted small">{v.reliable ? METRICS[id].help : '偵測不夠清楚，僅供參考'}</div>
+          </div>
+        );
+      })}
+    </section>
   );
 }

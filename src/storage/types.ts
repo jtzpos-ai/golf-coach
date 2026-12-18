@@ -1,5 +1,6 @@
 import type { ClipPose } from '../pose/analyzeClip';
 import type { SwingPhases } from '../phases/phases';
+import type { Metrics } from '../metrics/metrics';
 
 export type Handedness = 'right' | 'left';
 export type CameraAngle = 'dtl' | 'faceOn'; // dtl = 後方 (down the line), faceOn = 正面
@@ -39,7 +40,7 @@ export interface Swing {
   /** Where this clip came from, for reference. */
   source: { name: string; start: number; end: number };
   phases: SwingPhases | null;
-  metrics: unknown; // stage 3
+  metrics: Metrics | null;
   createdAt: number;
 }
 

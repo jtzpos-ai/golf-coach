@@ -166,3 +166,9 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .phase-bar button {
   border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 10px 0; font-weight: 600;
 }
+.metric { padding: 10px 0; border-top: 1px solid var(--border); }
+.metric:first-of-type { border-top: 0; }
+.metric-row { display: flex; justify-content: space-between; gap: 12px; }
+.metric-row strong { font-variant-numeric: tabular-nums; }
+.metric.unreliable strong { color: var(--muted); font-weight: 400; }
+.small { font-size: 13px; }
