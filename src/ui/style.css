@@ -162,3 +162,7 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 }
 .controls .play { width: 64px; height: 64px; font-size: 26px; }
 .center-row { justify-content: center; }
+.phase-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 12px; }
+.phase-bar button {
+  border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 10px 0; font-weight: 600;
+}

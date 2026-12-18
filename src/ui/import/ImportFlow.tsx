@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { analyzeClip } from '../../pose/analyzeClip';
+import { clipFrames } from '../../pose/clipFrames';
+import { detectPhases } from '../../phases/phases';
 import type { Spot } from '../../segment/detect';
 import { cutClip, grabFrames } from '../../segment/clip';
 import { LONG_VIDEO_SECONDS, NoGolferError, scanLongVideo, videoDuration, type ScanProgress } from '../../segment/scan';
@@ -116,7 +118,7 @@ export function ImportFlow({ files, onClose }: { files: File[]; onClose: (saved:
           id: newId(), sessionId: session.id, userId: user.id, angle, club,
           video, thumbnail: c.thumb, keyframes: [], pose,
           source: { name: c.file.name, start: c.start, end: c.end },
-          phases: null, metrics: null, createdAt: Date.now() + i,
+          phases: detectPhases(clipFrames(pose)), metrics: null, createdAt: Date.now() + i,
         });
       }
       onClose(kept.length);

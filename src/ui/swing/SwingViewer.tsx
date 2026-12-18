@@ -3,6 +3,12 @@ import { drawSkeleton, frameAt } from '../../overlay/skeleton';
 import type { Swing } from '../../storage/types';
 
 const SPEEDS = [0.25, 0.5, 1];
+const PHASES = [
+  { key: 'address', label: '站位' },
+  { key: 'top', label: '頂點' },
+  { key: 'impact', label: '擊球' },
+  { key: 'finish', label: '收桿' },
+] as const;
 
 export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack: () => void; onDelete: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -101,6 +107,17 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
         <button class="play" onClick={toggle}>{playing ? '⏸' : '▶️'}</button>
         <button onClick={() => step(1)} aria-label="下一格">⏭</button>
       </div>
+      {swing.phases && (
+        <div class="phase-bar">
+          {PHASES.map((p) => (
+            <button key={p.key} onClick={() => {
+              const v = videoRef.current!;
+              v.pause();
+              v.currentTime = swing.phases![p.key];
+            }}>{p.label}</button>
+          ))}
+        </div>
+      )}
       <div class="chips center-row">
         {SPEEDS.map((s) => (
           <button key={s} class={`chip ${s === speed ? 'on' : ''}`} onClick={() => setSpeed(s)}>{s}x</button>
