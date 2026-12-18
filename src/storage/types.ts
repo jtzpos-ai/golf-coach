@@ -1,3 +1,5 @@
+import type { ClipPose } from '../pose/analyzeClip';
+
 export type Handedness = 'right' | 'left';
 export type CameraAngle = 'dtl' | 'faceOn'; // dtl = 後方 (down the line), faceOn = 正面
 
@@ -30,10 +32,13 @@ export interface Swing {
   angle: CameraAngle;
   club: string;
   video: Blob | null; // null after the user deletes old videos
-  keyframes: Blob[]; // address, top, impact, finish
-  landmarks: unknown; // filled in by the pose module (stage 2)
-  phases: unknown;
-  metrics: unknown;
+  thumbnail: Blob | null;
+  keyframes: Blob[]; // address, top, impact, finish (stage 3)
+  pose: ClipPose | null;
+  /** Where this clip came from, for reference. */
+  source: { name: string; start: number; end: number };
+  phases: unknown; // stage 3
+  metrics: unknown; // stage 3
   createdAt: number;
 }
 

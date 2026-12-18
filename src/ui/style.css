@@ -106,3 +106,59 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 @media (prefers-color-scheme: dark) {
   .tabbar button.active { color: var(--accent); }
 }
+
+.secondary {
+  width: 100%; margin-top: 10px; border: 1px solid var(--border); border-radius: 14px;
+  background: transparent; padding: 12px;
+}
+.danger {
+  width: 100%; margin-top: 24px; border: 0; background: transparent; color: #c0392b; padding: 12px;
+}
+.link { border: 0; background: transparent; color: var(--green-2); padding: 4px 0; font-size: 17px; }
+.notice {
+  background: rgba(29 107 79 / 0.12); color: var(--green-2); border-radius: 10px; padding: 10px 12px;
+}
+
+/* Bottom sheet for multi-step flows */
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: rgba(0 0 0 / 0.45);
+  display: flex; align-items: flex-end;
+}
+.sheet-body {
+  width: 100%; max-height: 92vh; overflow-y: auto;
+  background: var(--card); border-radius: 18px 18px 0 0;
+  padding: 20px 16px calc(env(safe-area-inset-bottom) + 20px);
+}
+
+.progress { height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 14px 0; }
+.progress > div { height: 100%; background: var(--green-2); transition: width 0.3s; }
+
+.thumb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 18px; }
+.thumb {
+  position: relative; border: 0; padding: 0; border-radius: 10px; overflow: hidden;
+  aspect-ratio: 9 / 16; background: var(--border);
+}
+.thumb img, .thumb-empty { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb.off img { opacity: 0.3; }
+.thumb-time {
+  position: absolute; left: 6px; bottom: 6px; font-size: 12px; color: #fff;
+  background: rgba(0 0 0 / 0.55); padding: 2px 6px; border-radius: 6px;
+}
+.thumb-check {
+  position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: var(--green); font-weight: 700; line-height: 24px;
+}
+.thumb.off .thumb-check { background: rgba(255 255 255 / 0.6); }
+
+.viewer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.stage { position: relative; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage video { object-fit: contain; }
+.stage canvas { pointer-events: none; }
+.controls { display: flex; justify-content: center; gap: 18px; margin: 14px 0 10px; }
+.controls button {
+  border: 0; background: var(--card); border-radius: 50%; width: 52px; height: 52px; font-size: 22px;
+  box-shadow: 0 1px 3px rgba(0 0 0 / 0.15);
+}
+.controls .play { width: 64px; height: 64px; font-size: 26px; }
+.center-row { justify-content: center; }

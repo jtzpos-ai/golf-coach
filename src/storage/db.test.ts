@@ -36,3 +36,21 @@ describe('storage', () => {
     expect(s.lastRange).toBe('大直練習場');
   });
 });
+
+describe('swings and sessions', () => {
+  it('reuses one session per user per day and lists swings newest first', async () => {
+    const { sessionForDate, saveSwing, listSwings } = await import('./db');
+    const db = await freshDB();
+    const [user] = await listUsers(db);
+    const a = await sessionForDate(db, user.id, '2026-12-17');
+    const b = await sessionForDate(db, user.id, '2026-12-17');
+    expect(b.id).toBe(a.id);
+    const base = {
+      sessionId: a.id, userId: user.id, angle: 'dtl' as const, club: '1W', video: null, thumbnail: null,
+      keyframes: [], pose: null, source: { name: 'x.mov', start: 0, end: 3 }, phases: null, metrics: null,
+    };
+    await saveSwing(db, { ...base, id: 's1', createdAt: 1 });
+    await saveSwing(db, { ...base, id: 's2', createdAt: 2 });
+    expect((await listSwings(db, user.id)).map((s) => s.id)).toEqual(['s2', 's1']);
+  });
+});

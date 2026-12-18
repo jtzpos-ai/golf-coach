@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { drawSkeleton, frameAt } from '../../overlay/skeleton';
+import type { Swing } from '../../storage/types';
+
+const SPEEDS = [0.25, 0.5, 1];
+
+export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack: () => void; onDelete: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [speed, setSpeed] = useState(0.25);
+  const [playing, setPlaying] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+  const url = useMemo(() => (swing.video ? URL.createObjectURL(swing.video) : null), [swing]);
+  const pose = swing.pose;
+  const frameDur = pose && pose.times.length > 1
+    ? (pose.times[pose.times.length - 1] - pose.times[0]) / (pose.times.length - 1)
+    : 1 / 30;
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  // Redraw the skeleton whenever a new video frame is presented.
+  useEffect(() => {
+    const video = videoRef.current, canvas = canvasRef.current;
+    if (!video || !canvas || !pose) return;
+    const ctx = canvas.getContext('2d')!;
+    let handle = 0;
+    let stopped = false;
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(rect.width * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      if (showSkeleton) drawSkeleton(ctx, pose.landmarks, frameAt(pose.times, video.currentTime));
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+    const loop = () => {
+      if (stopped) return;
+      draw();
+      handle = 'requestVideoFrameCallback' in video
+        ? video.requestVideoFrameCallback(loop)
+        : requestAnimationFrame(loop);
+    };
+    loop();
+    video.addEventListener('seeked', draw);
+    return () => {
+      stopped = true;
+      video.removeEventListener('seeked', draw);
+      if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(handle);
+      else cancelAnimationFrame(handle);
+    };
+  }, [pose, showSkeleton, url]);
+
+  useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = speed; }, [speed]);
+
+  const toggle = () => {
+    const v = videoRef.current!;
+    if (v.paused) void v.play(); else v.pause();
+  };
+  const step = (dir: 1 | -1) => {
+    const v = videoRef.current!;
+    v.pause();
+    v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + dir * frameDur));
+  };
+
+  return (
+    <>
+      <div class="viewer-head">
+        <button class="link" onClick={onBack}>‹ 返回</button>
+        <span class="muted">{swing.club} · {swing.angle === 'dtl' ? '後方' : '正面'}</span>
+      </div>
+      {url ? (
+        <div
+          class="stage"
+          style={{
+            aspectRatio: String(pose?.aspect ?? 9 / 16),
+            // Keep canvas and video the same box so the skeleton lines up.
+            width: `min(100%, calc(68vh * ${pose?.aspect ?? 9 / 16}))`,
+          }}
+        >
+          <video
+            ref={videoRef}
+            src={url}
+            playsInline
+            muted
+            loop
+            preload="auto"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; }}
+          />
+          <canvas ref={canvasRef} />
+        </div>
+      ) : (
+        <p class="muted">這支揮桿的影片已刪除。</p>
+      )}
+
+      <div class="controls">
+        <button onClick={() => step(-1)} aria-label="上一格">⏮</button>
+        <button class="play" onClick={toggle}>{playing ? '⏸' : '▶️'}</button>
+        <button onClick={() => step(1)} aria-label="下一格">⏭</button>
+      </div>
+      <div class="chips center-row">
+        {SPEEDS.map((s) => (
+          <button key={s} class={`chip ${s === speed ? 'on' : ''}`} onClick={() => setSpeed(s)}>{s}x</button>
+        ))}
+        <button class={`chip ${showSkeleton ? 'on' : ''}`} onClick={() => setShowSkeleton(!showSkeleton)}>骨架</button>
+      </div>
+      {!pose && <p class="muted">這支揮桿還沒有姿勢資料。</p>}
+
+      <button class="danger" onClick={onDelete}>刪除這支揮桿</button>
+    </>
+  );
+}

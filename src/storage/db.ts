@@ -3,6 +3,11 @@ import type {
   AppSettings, CoachReply, Issue, Session, Swing, TimelineEvent, User,
 } from './types';
 
+export function localDate(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 interface GolfDB extends DBSchema {
   users: { key: string; value: User };
   sessions: { key: string; value: Session; indexes: { byUser: string } };
@@ -82,6 +87,41 @@ export async function updateSettings(db: DB, patch: Partial<AppSettings>): Promi
   const next = { ...(await getSettings(db)), ...patch };
   await db.put('settings', next, SETTINGS_KEY);
   return next;
+}
+
+export async function listSessions(db: DB, userId: string): Promise<Session[]> {
+  const all = await db.getAllFromIndex('sessions', 'byUser', userId);
+  return all.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/** The session for `userId` on `date`, created if needed. */
+export async function sessionForDate(db: DB, userId: string, date: string, range = ''): Promise<Session> {
+  const existing = (await listSessions(db, userId)).find((s) => s.date === date);
+  if (existing) return existing;
+  const session: Session = {
+    id: newId(), userId, date, range, clubs: [], ballCount: null, coachNote: '',
+    consistency: {}, aiSummaryId: null, createdAt: Date.now(),
+  };
+  await db.put('sessions', session);
+  return session;
+}
+
+export async function saveSwing(db: DB, swing: Swing): Promise<void> {
+  await db.put('swings', swing);
+}
+
+export async function getSwing(db: DB, id: string): Promise<Swing | undefined> {
+  return db.get('swings', id);
+}
+
+/** Newest first. */
+export async function listSwings(db: DB, userId: string): Promise<Swing[]> {
+  const all = await db.getAllFromIndex('swings', 'byUser', userId);
+  return all.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function deleteSwing(db: DB, id: string): Promise<void> {
+  await db.delete('swings', id);
 }
 
 /** Ask Safari not to evict our data under storage pressure. */
