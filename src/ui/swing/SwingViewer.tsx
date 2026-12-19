@@ -162,7 +162,7 @@ function MetricsPanel({ swing, best }: { swing: Swing; best: Swing | null }) {
 
 function BestDelta({ id, value, best }: { id: MetricId; value: number; best: Metrics | null }) {
   const b = best?.[id];
-  if (!b || id === 'sequenceOk') return null;
+  if (!b) return null;
   const d = Math.round((value - b.value) * 10) / 10;
   return <span class="best-delta"> · 最佳 {formatMetric(id, b.value)}（{d === 0 ? '相同' : `${d > 0 ? '+' : ''}${d}`}）</span>;
 }

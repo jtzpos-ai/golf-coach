@@ -146,7 +146,7 @@ function ComparePlayer({ a, b, onBack }: { a: Swing; b: Swing; onBack: () => voi
         <section class="card metrics">
           <h2>數據比較</h2>
           <div class="metric-row compare-head"><span /><span>這支</span><span>比較</span></div>
-          {metricIdsFor(a.angle).filter((id) => ma[id] && mb[id] && id !== 'sequenceOk').map((id) => (
+          {metricIdsFor(a.angle).filter((id) => ma[id] && mb[id]).map((id) => (
             <div key={id} class="metric">
               <div class="metric-row compare-row">
                 <span>{METRICS[id].label}</span>

@@ -4,7 +4,7 @@ import type { CameraAngle, Handedness } from '../storage/types';
 
 export type MetricId =
   // common
-  | 'tempoRatio' | 'backswingSec' | 'topPauseSec' | 'downswingSec' | 'sequenceOk'
+  | 'tempoRatio' | 'backswingSec' | 'topPauseSec' | 'downswingSec'
   // down the line
   | 'spineAngleAddress' | 'spineAngleChange' | 'hipThrustCm' | 'headRiseTopCm' | 'headRiseImpactCm'
   | 'handPathCm' | 'rightKneeStraighten'
@@ -26,13 +26,6 @@ export interface MetricContext {
   heightCm: number | null;
   /** Display width / height of the analyzed video. */
   aspect: number;
-}
-
-export interface KinematicSequence {
-  /** Seconds relative to impact (negative = before) of each segment's peak speed. */
-  peaks: { pelvis: number; torso: number; arms: number; hands: number };
-  /** Speed curves for charting, sampled at frame times between top and finish. */
-  curves: { t: number[]; pelvis: number[]; torso: number[]; arms: number[]; hands: number[] };
 }
 
 const MIN_CONF = 0.3;
@@ -99,14 +92,6 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
   put('topPauseSec', downStart - phases.top, 1);
   put('downswingSec', down, 1);
   if (down > 0) put('tempoRatio', back / down, 1);
-  const seq = kinematicSequence(frames, phases, A);
-  if (seq) {
-    const { pelvis, torso, arms, hands } = seq.peaks;
-    // Always unreliable for now: on real 30fps scans the wrists blur at peak
-    // speed and 2D pelvis motion is tiny, so peak order was noise. Revisit with
-    // 60fps clips before presenting this as a verdict.
-    put('sequenceOk', pelvis <= torso && torso <= arms && arms <= hands ? 1 : 0, 0);
-  }
 
   // Scale: centimetres per aspect-corrected unit, from torso length at address.
   const sA = mid(kAddr, 'lShoulder', 'rShoulder', A), hA = mid(kAddr, 'lHip', 'rHip', A);
@@ -196,35 +181,4 @@ export function handPathOffset(frames: PhaseFrame[], phases: SwingPhases, A: num
   };
   const up = cross(phases.address, phases.top), downX = cross(phases.top, phases.impact);
   return up && downX ? { offset: (downX.x - up.x) * ballDir, conf: Math.min(up.c, downX.c) } : null;
-}
-
-/** Peak-speed timing of pelvis → torso → arms → hands during the downswing (2D estimate). */
-export function kinematicSequence(frames: PhaseFrame[], phases: SwingPhases, A: number): KinematicSequence | null {
-  const i0 = frameIndexAt(frames, phases.top), i1 = frameIndexAt(frames, Math.min(phases.finish, phases.impact + 0.3));
-  if (i1 - i0 < 4) return null;
-  const parts: Record<keyof KinematicSequence['peaks'], [JointName, JointName]> = {
-    pelvis: ['lHip', 'rHip'], torso: ['lShoulder', 'rShoulder'], arms: ['lElbow', 'rElbow'], hands: ['lWrist', 'rWrist'],
-  };
-  const curves: KinematicSequence['curves'] = { t: [], pelvis: [], torso: [], arms: [], hands: [] };
-  for (let i = i0 + 1; i <= i1; i++) {
-    const dt = frames[i].t - frames[i - 1].t;
-    curves.t.push(frames[i].t - phases.impact);
-    for (const [name, [a, b]] of Object.entries(parts) as [keyof typeof parts, [JointName, JointName]][]) {
-      const p = mid(frames[i - 1].kp, a, b, A), q = mid(frames[i].kp, a, b, A);
-      curves[name].push(p && q && dt > 0 ? dist(p, q) / dt : 0);
-    }
-  }
-  // Light smoothing before peak picking; raw 2D speeds are jittery.
-  const sm = (xs: number[]) => xs.map((_, i) => {
-    const w = xs.slice(Math.max(0, i - 1), i + 2);
-    return w.reduce((a, b) => a + b, 0) / w.length;
-  });
-  const peakT = (xs: number[]) => {
-    const s = sm(xs);
-    return curves.t[s.indexOf(Math.max(...s))];
-  };
-  return {
-    peaks: { pelvis: peakT(curves.pelvis), torso: peakT(curves.torso), arms: peakT(curves.arms), hands: peakT(curves.hands) },
-    curves,
-  };
 }
