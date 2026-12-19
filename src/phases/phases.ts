@@ -4,6 +4,11 @@ import { handHeight } from '../segment/detect';
 export interface SwingPhases {
   address: number; // seconds (clip time)
   top: number;
+  /**
+   * When the hands actually start down. Equal to `top` without a pause; later
+   * when the golfer holds the top. Optional for swings saved before it existed.
+   */
+  downswingStart?: number;
   impact: number;
   finish: number;
 }
@@ -38,7 +43,8 @@ function smooth(xs: (number | null)[], radius: number): (number | null)[] {
  * Returns null when the clip doesn't contain a recognizable swing.
  *
  * - impact: the hands' lowest point right after the fast downswing
- * - top: the end of the hands' highest plateau before impact (direction change)
+ * - top: when the hands first reach their highest plateau (end of the backswing)
+ * - downswingStart: the end of that plateau, where the hands start down
  * - address: the last moment the hands were still before the takeaway
  * - finish: the moment the hands come to rest after the follow-through
  */
@@ -75,15 +81,21 @@ export function detectPhases(frames: PhaseFrame[]): SwingPhases | null {
 
   // 3. Top: highest hands (min h) within 1.0s before impact.
   const topStart = Math.max(0, within(impact, 1.0, -1));
-  let top = impact;
+  let highest = impact;
   for (let i = topStart; i < impact; i++) {
-    if (h[i] !== null && h[i]! < (h[top] ?? Infinity)) top = i;
+    if (h[i] !== null && h[i]! < (h[highest] ?? Infinity)) highest = i;
   }
-  if (top === impact) return null;
-  // Golfers often pause at the top; the "top" is where the downswing actually
-  // begins, so move to the end of the near-highest plateau.
-  const plateau = h[top]! + 0.08;
-  while (top + 1 < impact && h[top + 1] !== null && h[top + 1]! <= plateau) top++;
+  if (highest === impact) return null;
+  // Golfers often pause at the top (one real swing held still for 0.3s), so
+  // the plateau is split: top = first arrival, downswingStart = departure.
+  // Thresholds are fractions of this swing's top-to-impact hand drop, which
+  // rides over MediaPipe's jitter during the pause.
+  const hMin = h[highest]!;
+  const drop = Math.max(0.3, h[impact]! - hMin);
+  let top = idx((i) => h[i] !== null && h[i]! <= hMin + 0.05 * drop, topStart, highest, 1);
+  if (top < 0) top = highest;
+  let downswingStart = idx((i) => h[i] !== null && h[i]! <= hMin + 0.15 * drop, impact - 1, highest, -1);
+  if (downswingStart < 0) downswingStart = highest;
 
   // Hand speed in normalized units per second, measured over ~0.1s.
   const k = Math.max(1, Math.round(0.1 * fps));
@@ -112,5 +124,5 @@ export function detectPhases(frames: PhaseFrame[]): SwingPhases | null {
   let finish = idx((i) => (speed(i + k, i) ?? 1) < FINISH_STILL, peak, Math.min(last, h.length - 1 - k), 1);
   if (finish < 0) finish = last;
 
-  return { address: t[address], top: t[top], impact: t[impact], finish: t[finish] };
+  return { address: t[address], top: t[top], downswingStart: t[downswingStart], impact: t[impact], finish: t[finish] };
 }

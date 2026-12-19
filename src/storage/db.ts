@@ -120,6 +120,11 @@ export async function listSwings(db: DB, userId: string): Promise<Swing[]> {
   return all.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** Every swing of every user, newest first. */
+export async function listAllSwings(db: DB): Promise<Swing[]> {
+  return (await db.getAll('swings')).sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export async function deleteSwing(db: DB, id: string): Promise<void> {
   await db.delete('swings', id);
 }

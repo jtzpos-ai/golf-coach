@@ -52,17 +52,22 @@ describe('computeMetrics: down the line', () => {
     expect(m.spineAngleAddress!.reliable).toBe(false);
   });
 
-  it('measures a straight vs bent lead arm at the top', () => {
-    const top = (bend: boolean): Keypoints => ({
-      ...dtl(40), lShoulder: pt(0.5, 0.4), lElbow: pt(0.4, 0.4), lWrist: bend ? pt(0.4, 0.3) : pt(0.3, 0.4),
-    });
-    expect(computeMetrics(frames(dtl(40), top(false), dtl(40)), PHASES, ctx()).leadArmTop!.value).toBeCloseTo(180, 0);
-    expect(computeMetrics(frames(dtl(40), top(true), dtl(40)), PHASES, ctx()).leadArmTop!.value).toBeCloseTo(90, 0);
+  it('does not report the lead arm from behind (foreshortened)', () => {
+    expect(computeMetrics(frames(dtl(40), dtl(40), dtl(40)), PHASES, ctx()).leadArmTop).toBeUndefined();
   });
 
   it('computes tempo from phases', () => {
     const m = computeMetrics(frames(dtl(40), dtl(40), dtl(40)), { address: 0, top: 0.9, impact: 1.2, finish: 2 }, ctx());
     expect(m.tempoRatio!.value).toBeCloseTo(3, 1);
+    expect(m.topPauseSec!.value).toBe(0);
+  });
+
+  it('leaves a pause at the top out of the tempo and reports it separately', () => {
+    const m = computeMetrics(frames(dtl(40), dtl(40), dtl(40)),
+      { address: 0, top: 0.9, downswingStart: 1.2, impact: 1.5, finish: 2 }, ctx());
+    expect(m.tempoRatio!.value).toBeCloseTo(3, 1);
+    expect(m.topPauseSec!.value).toBeCloseTo(0.3, 2);
+    expect(m.downswingSec!.value).toBeCloseTo(0.3, 2);
   });
 });
 
@@ -81,6 +86,15 @@ describe('computeMetrics: face on', () => {
     expect(m.shoulderTurn!.value).toBeCloseTo(90, 0);
     expect(m.hipTurn!.value).toBeCloseTo(45, 0);
     expect(m.xFactor!.value).toBeCloseTo(45, 0);
+  });
+
+  it('measures a straight vs bent lead arm at the top', () => {
+    const top = (bend: boolean): Keypoints => ({
+      ...face(0.5, 0.2, 0.16), lShoulder: pt(0.5, 0.4), lElbow: pt(0.4, 0.4), lWrist: bend ? pt(0.4, 0.3) : pt(0.3, 0.4),
+    });
+    const base = face(0.5, 0.2, 0.16);
+    expect(computeMetrics(frames(base, top(false), base), PHASES, c).leadArmTop!.value).toBeCloseTo(180, 0);
+    expect(computeMetrics(frames(base, top(true), base), PHASES, c).leadArmTop!.value).toBeCloseTo(90, 0);
   });
 
   it('measures stance width relative to shoulders', () => {
@@ -121,7 +135,7 @@ describe.skipIf(!existsSync(FINE) || !existsSync(COARSE))('metrics on IMG_7115 (
     expect(Math.abs(m.spineAngleChange!.value)).toBeLessThan(35);
     expect(Math.abs(m.hipThrustCm!.value)).toBeLessThan(40);
     expect(Math.abs(m.headRiseTopCm!.value)).toBeLessThan(30);
-    expect(m.leadArmTop!.value).toBeGreaterThan(60);
-    expect(m.leadArmTop!.value).toBeLessThanOrEqual(180);
+    expect(m.topPauseSec!.value).toBeGreaterThanOrEqual(0);
+    expect(m.topPauseSec!.value).toBeLessThan(0.8);
   });
 });

@@ -2,7 +2,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Keypoints } from '../pose/types';
 import { findGolferSpot, pickGolfer } from '../segment/detect';
+import { handHeight } from '../segment/detect';
 import { detectPhases, type PhaseFrame } from './phases';
+
+const handH = (kp: Keypoints) => handHeight(kp)!;
 
 /** Golfer with hands at height `h` (0 = shoulders, 1 = hips) and horizontal offset `hx`. */
 function golfer(h: number, hx = 0): Keypoints {
@@ -41,7 +44,10 @@ describe('detectPhases', () => {
     expect(p).not.toBeNull();
     expect(p.address).toBeGreaterThan(0.8);
     expect(p.address).toBeLessThanOrEqual(1.05);
-    expect(p.top).toBeCloseTo(2.0, 1);
+    // "Arrival" is within 5% of the peak height, so slightly before the exact peak.
+    expect(p.top).toBeGreaterThan(1.88);
+    expect(p.top).toBeLessThanOrEqual(2.02);
+    expect(p.downswingStart! - p.top).toBeLessThan(0.15); // no real pause in this swing
     expect(p.impact).toBeCloseTo(2.2, 1);
     expect(p.finish).toBeGreaterThanOrEqual(2.75);
     expect(p.finish).toBeLessThan(3.0);
@@ -51,6 +57,23 @@ describe('detectPhases', () => {
     const frames: PhaseFrame[] = [];
     for (let i = 0; i < 120; i++) frames.push({ t: i / 60, kp: golfer(1.2 - i / 100) });
     expect(detectPhases(frames)).toBeNull();
+  });
+
+  it('separates a pause at the top from the backswing and downswing', () => {
+    // Same swing, but hands hold the top (with ±0.03 jitter) from 2.0s to 2.3s.
+    const frames = syntheticSwing().map((f) => {
+      const t = f.t;
+      if (t < 2.0) return f;
+      const shifted = t < 2.3 ? 2.0 : t - 0.3;
+      const base = syntheticSwing().find((g) => Math.abs(g.t - shifted) < 1e-6)!;
+      const jitter = t < 2.3 ? 0.03 * Math.sin(t * 90) : 0;
+      return { t, kp: golfer(handH(base.kp!) + jitter) };
+    });
+    const p = detectPhases(frames)!;
+    expect(p.top).toBeGreaterThan(1.88);
+    expect(p.top).toBeLessThanOrEqual(2.02);
+    expect(p.downswingStart!).toBeGreaterThan(2.25);
+    expect(p.impact).toBeCloseTo(2.5, 1);
   });
 
   it('tolerates missing frames', () => {
@@ -81,9 +104,9 @@ describe.skipIf(!existsSync(FINE) || !existsSync(COARSE))('detectPhases on IMG_7
     const frames = raw.map((f) => ({ t: f.t, kp: pickGolfer(f.people.map(toKp), spot) }));
     const p = detectPhases(frames)!;
     expect(p).not.toBeNull();
-    const backswing = p.top - p.address, downswing = p.impact - p.top, follow = p.finish - p.impact;
+    const backswing = p.top - p.address, downswing = p.impact - p.downswingStart!, follow = p.finish - p.impact;
     console.log(file, JSON.stringify(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, +v.toFixed(2)]))),
-      `tempo ${(backswing / downswing).toFixed(1)}:1`);
+      `tempo ${(backswing / downswing).toFixed(1)}:1 pause ${(p.downswingStart! - p.top).toFixed(2)}s`);
     expect(backswing).toBeGreaterThan(0.5);
     expect(backswing).toBeLessThan(2.0);
     expect(downswing).toBeGreaterThan(0.1);

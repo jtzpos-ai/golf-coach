@@ -177,3 +177,13 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; }
 .legend i.dashed { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 9px); }
+.action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+.action-row .secondary { margin-top: 0; }
+.secondary.on { border-color: #e0b400; color: #b08900; }
+.best-delta { color: var(--green-2); }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.compare-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scrubber { width: 100%; margin: 14px 0 10px; accent-color: var(--green-2); }
+.compare-head, .compare-row { display: grid; grid-template-columns: 1fr 72px 72px; gap: 8px; text-align: right; }
+.compare-head { font-size: 13px; color: var(--muted); }
+.compare-row span { text-align: left; }

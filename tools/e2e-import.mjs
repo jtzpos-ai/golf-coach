@@ -46,4 +46,34 @@ if (await phaseButtons.count()) {
 }
 await page.screenshot({ path: `${shots}/e2e-viewer.png`, fullPage: true });
 console.log(secs(), 'viewer ok');
+
+if (process.env.EXPORT) {
+  // Dump every swing's pose + phases from IndexedDB for offline comparison.
+  const dump = await page.evaluate(async () => {
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('golf-coach'); r.onsuccess = () => res(r.result); r.onerror = rej; });
+    const all = await new Promise((res) => { const r = db.transaction('swings').objectStore('swings').getAll(); r.onsuccess = () => res(r.result); });
+    return all.map((s) => ({ source: s.source, phases: s.phases, metrics: s.metrics, aspect: s.pose?.aspect,
+      times: Array.from(s.pose?.times ?? []), landmarks: Array.from(s.pose?.landmarks ?? []) }));
+  });
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(process.env.EXPORT, JSON.stringify(dump));
+  console.log(secs(), `exported ${dump.length} swings`);
+}
+
+if (process.env.COMPARE) {
+  // Mark this swing as best, open another one, check the delta, then compare side by side.
+  await page.getByRole('button', { name: /設為最佳揮桿/ }).click();
+  await page.getByRole('button', { name: /返回/ }).click();
+  await page.locator('.thumb').first().click();
+  await page.locator('.best-delta').first().waitFor({ timeout: 10_000 });
+  console.log(secs(), 'best delta:', await page.locator('.best-delta').first().textContent());
+  await page.getByRole('button', { name: '並排比較' }).click();
+  await page.locator('.thumb').first().click();
+  await page.locator('.compare-grid video').nth(1).waitFor();
+  await page.waitForTimeout(1500);
+  await page.locator('.phase-bar button').nth(2).click(); // impact
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${shots}/e2e-compare.png`, fullPage: true });
+  console.log(secs(), 'compare ok');
+}
 await browser.close();

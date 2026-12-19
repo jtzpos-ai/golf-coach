@@ -4,13 +4,13 @@ import type { CameraAngle, Handedness } from '../storage/types';
 
 export type MetricId =
   // common
-  | 'tempoRatio' | 'backswingSec' | 'downswingSec' | 'sequenceOk'
+  | 'tempoRatio' | 'backswingSec' | 'topPauseSec' | 'downswingSec' | 'sequenceOk'
   // down the line
   | 'spineAngleAddress' | 'spineAngleChange' | 'hipThrustCm' | 'headRiseTopCm' | 'headRiseImpactCm'
-  | 'handPathCm' | 'rightKneeStraighten' | 'leadArmTop'
+  | 'handPathCm' | 'rightKneeStraighten'
   // face on
   | 'headSwayTopCm' | 'headSwayImpactCm' | 'hipShiftCm' | 'stanceRatio'
-  | 'shoulderTurn' | 'hipTurn' | 'xFactor';
+  | 'shoulderTurn' | 'hipTurn' | 'xFactor' | 'leadArmTop';
 
 export interface MetricValue {
   value: number;
@@ -87,12 +87,16 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
   const m: Metrics = {};
   const put = (id: MetricId, value: number | null, conf: number) => {
     if (value === null || !Number.isFinite(value)) return;
-    m[id] = { value: round(value), reliable: conf >= MIN_CONF };
+    m[id] = { value: round(value, id.endsWith('Sec') ? 2 : 1), reliable: conf >= MIN_CONF };
   };
 
   // Common: tempo
-  const back = phases.top - phases.address, down = phases.impact - phases.top;
+  // Tempo excludes any pause at the top: backswing ends on arrival, the
+  // downswing starts when the hands actually leave.
+  const downStart = phases.downswingStart ?? phases.top;
+  const back = phases.top - phases.address, down = phases.impact - downStart;
   put('backswingSec', back, 1);
+  put('topPauseSec', downStart - phases.top, 1);
   put('downswingSec', down, 1);
   if (down > 0) put('tempoRatio', back / down, 1);
   const seq = kinematicSequence(frames, phases, A);
@@ -134,9 +138,6 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
     const kneeA = knee(kAddr), kneeT = knee(kTop);
     // Positive = right knee straightened during the backswing.
     if (kneeA && kneeT) put('rightKneeStraighten', kneeT.v - kneeA.v, Math.min(kneeA.c, kneeT.c));
-    const lead = ctx.handedness === 'right' ? (['lShoulder', 'lElbow', 'lWrist'] as const) : (['rShoulder', 'rElbow', 'rWrist'] as const);
-    const [s, e, w] = lead.map((n) => joint(kTop, n, A));
-    if (s && e && w) put('leadArmTop', jointAngle(s, e, w), Math.min(s.c, e.c, w.c));
   } else {
     // Face on: for a right-hander facing the camera, the target is image-right.
     const targetDir = ctx.handedness === 'right' ? 1 : -1;
@@ -161,6 +162,11 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
     if (sh) put('shoulderTurn', sh.v, sh.c);
     if (hp) put('hipTurn', hp.v, hp.c);
     if (sh && hp) put('xFactor', sh.v - hp.v, Math.min(sh.c, hp.c));
+    // Lead arm only face-on: from behind, the arm at the top points toward or
+    // away from the camera, so its 2D angle doesn't reflect the real bend.
+    const lead = ctx.handedness === 'right' ? (['lShoulder', 'lElbow', 'lWrist'] as const) : (['rShoulder', 'rElbow', 'rWrist'] as const);
+    const [s, e, w] = lead.map((n) => joint(kTop, n, A));
+    if (s && e && w) put('leadArmTop', jointAngle(s, e, w), Math.min(s.c, e.c, w.c));
   }
   return m;
 }
