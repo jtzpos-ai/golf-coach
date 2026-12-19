@@ -5,34 +5,11 @@ import type { User } from '../../storage/types';
 import { useStore } from '../store';
 
 export function SettingsPage() {
-  const { users, settings, updateSettings } = useStore();
+  const { users } = useStore();
   return (
     <>
       <h1>設定</h1>
       {users.map((u) => <UserCard key={u.id} user={u} />)}
-
-      <section class="card">
-        <h2>AI 教練</h2>
-        <label class="field">
-          <span>Claude API 金鑰</span>
-          <input
-            type="password"
-            autoComplete="off"
-            placeholder="sk-ant-…"
-            value={settings.apiKey}
-            onChange={(e) => updateSettings({ apiKey: e.currentTarget.value.trim() })}
-          />
-        </label>
-        <label class="toggle">
-          <input
-            type="checkbox"
-            checked={settings.uploadKeyframes}
-            onChange={(e) => updateSettings({ uploadKeyframes: e.currentTarget.checked })}
-          />
-          <span>分析時上傳 4 張關鍵截圖（完整影片不會上傳）</span>
-        </label>
-        <p class="muted">金鑰只存在這支手機裡。</p>
-      </section>
 
       <StorageCard />
     </>

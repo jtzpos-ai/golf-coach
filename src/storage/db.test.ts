@@ -33,9 +33,10 @@ describe('storage', () => {
 
   it('merges settings patches', async () => {
     const db = await freshDB();
-    await updateSettings(db, { apiKey: 'sk-test' });
+    const [, bernice] = await listUsers(db);
+    await updateSettings(db, { currentUserId: bernice.id });
     const s = await updateSettings(db, { lastRange: '大直練習場' });
-    expect(s.apiKey).toBe('sk-test');
+    expect(s.currentUserId).toBe(bernice.id);
     expect(s.lastRange).toBe('大直練習場');
   });
 });

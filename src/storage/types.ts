@@ -35,7 +35,6 @@ export interface Session {
   ballCount: number | null;
   coachNote: string;
   consistency: Partial<Record<CameraAngle, number>>;
-  aiSummaryId: string | null;
   createdAt: number;
 }
 
@@ -53,17 +52,6 @@ export interface Swing {
   source: { name: string; start: number; end: number };
   phases: SwingPhases | null;
   metrics: Metrics | null;
-  createdAt: number;
-}
-
-export interface CoachReply {
-  id: string;
-  target: { kind: 'swing' | 'session'; id: string };
-  userId: string;
-  content: string;
-  messages: { role: 'user' | 'assistant'; content: string }[];
-  inputTokens: number;
-  outputTokens: number;
   createdAt: number;
 }
 
@@ -100,7 +88,5 @@ export interface TimelineEvent {
 
 export interface AppSettings {
   currentUserId: string;
-  apiKey: string;
-  uploadKeyframes: boolean;
   lastRange: string;
 }

@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { consistency } from '../consistency/consistency';
 import { trackIssues } from '../issues/issues';
 import type {
-  AppSettings, CoachReply, Issue, Session, Swing, TimelineEvent, User,
+  AppSettings, Issue, Session, Swing, TimelineEvent, User,
 } from './types';
 
 export function localDate(d = new Date()): string {
@@ -14,7 +14,6 @@ interface GolfDB extends DBSchema {
   users: { key: string; value: User };
   sessions: { key: string; value: Session; indexes: { byUser: string } };
   swings: { key: string; value: Swing; indexes: { bySession: string; byUser: string } };
-  coachReplies: { key: string; value: CoachReply; indexes: { byUser: string } };
   issues: { key: string; value: Issue; indexes: { byUser: string } };
   timelineEvents: { key: string; value: TimelineEvent; indexes: { byUser: string } };
   settings: { key: string; value: AppSettings };
@@ -39,7 +38,6 @@ export async function openGolfDB(name = DB_NAME): Promise<DB> {
       const swings = db.createObjectStore('swings', { keyPath: 'id' });
       swings.createIndex('bySession', 'sessionId');
       swings.createIndex('byUser', 'userId');
-      db.createObjectStore('coachReplies', { keyPath: 'id' }).createIndex('byUser', 'userId');
       db.createObjectStore('issues', { keyPath: 'id' }).createIndex('byUser', 'userId');
       db.createObjectStore('timelineEvents', { keyPath: 'id' }).createIndex('byUser', 'userId');
       db.createObjectStore('settings');
@@ -65,7 +63,7 @@ async function seed(db: DB): Promise<void> {
   await tx.objectStore('users').put(junho);
   await tx.objectStore('users').put(bernice);
   await tx.objectStore('settings').put(
-    { currentUserId: junho.id, apiKey: '', uploadKeyframes: true, lastRange: '' },
+    { currentUserId: junho.id, lastRange: '' },
     SETTINGS_KEY,
   );
   await tx.done;
@@ -103,7 +101,7 @@ export async function sessionForDate(db: DB, userId: string, date: string, range
   if (existing) return existing;
   const session: Session = {
     id: newId(), userId, date, range, clubs: [], ballCount: null, coachNote: '',
-    consistency: {}, aiSummaryId: null, createdAt: Date.now(),
+    consistency: {}, createdAt: Date.now(),
   };
   await db.put('sessions', session);
   return session;
