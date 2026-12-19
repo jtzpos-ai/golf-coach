@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { extractNextFocus } from '../../coach/prompt';
-import { countSessionSwings, getCoachReply, listIssues, listSessions, localDate, sessionForDate } from '../../storage/db';
-import { CoachText } from '../coach/CoachPanel';
+import { countSessionSwings, listIssues, listSessions, localDate, sessionForDate } from '../../storage/db';
 import type { Issue, Session } from '../../storage/types';
 import { consistencyWord, formatDate, SessionPage } from '../practice/SessionPage';
 import { useStore } from '../store';
@@ -13,16 +11,9 @@ export function PracticePage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [relapsed, setRelapsed] = useState<Issue[]>([]);
-  const [aiFocus, setAiFocus] = useState<{ text: string; date: string } | null>(null);
 
   const reload = async () => {
     setRelapsed((await listIssues(db, currentUser.id)).filter((i) => i.status === 'relapsed'));
-    // AI's "next practice focus" from the latest summarized session.
-    const summarized = (await listSessions(db, currentUser.id)).filter((s) => s.aiSummaryId)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
-    const reply = summarized && (await getCoachReply(db, summarized.aiSummaryId!));
-    const focusText = reply ? extractNextFocus(reply.content) : null;
-    setAiFocus(focusText ? { text: focusText, date: summarized!.date } : null);
     const sessions = await listSessions(db, currentUser.id);
     const all = await Promise.all(sessions.map(async (session) => ({ session, swings: await countSessionSwings(db, session.id) })));
     // Hide sessions that were opened but never used.
@@ -51,20 +42,13 @@ export function PracticePage() {
       )}
       <section class="card">
         <h2>本週重點</h2>
-        {focus && (
+        {focus ? (
           <>
             <p class="focus-note">{focus.session.coachNote}</p>
             <p class="muted">教練重點 · {formatDate(focus.session.date)}</p>
           </>
-        )}
-        {aiFocus && (
-          <div style={focus ? { marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' } : undefined}>
-            <CoachText text={aiFocus.text} />
-            <p class="muted">AI 教練建議 · {formatDate(aiFocus.date)}</p>
-          </div>
-        )}
-        {!focus && !aiFocus && (
-          <p class="muted">還沒有教練重點。練習時記下教練說的話，或請 AI 教練總結練習，下次練習前會顯示在這裡。</p>
+        ) : (
+          <p class="muted">還沒有教練重點。練習時記下教練說的話，下次練習前會顯示在這裡。</p>
         )}
       </section>
 

@@ -58,17 +58,12 @@ export interface Swing {
 
 export interface CoachReply {
   id: string;
-  target: { kind: 'swing' | 'session' | 'issue'; id: string };
+  target: { kind: 'swing' | 'session'; id: string };
   userId: string;
-  /** First answer, shown as the summary. */
   content: string;
-  /** Text-only transcript (images and thinking blocks aren't stored). */
   messages: { role: 'user' | 'assistant'; content: string }[];
-  /** Totals across the conversation, for the monthly cost estimate. */
   inputTokens: number;
   outputTokens: number;
-  cacheWriteTokens?: number;
-  cacheReadTokens?: number;
   createdAt: number;
 }
 

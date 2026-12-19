@@ -5,8 +5,6 @@ import { makeShape, POINTS_NEEDED, type Pt, type Shape, type Tool } from '../../
 import { LAYERS, SEGMENT_COLORS, type Layer } from '../../overlay/layers';
 import { getSwing } from '../../storage/db';
 import type { Swing } from '../../storage/types';
-import { CoachPanel } from '../coach/CoachPanel';
-import { swingRequest } from '../coach/requests';
 import { useStore } from '../store';
 import { SwingStage } from './SwingStage';
 import { useSwingMetrics } from './useSwingMetrics';
@@ -28,9 +26,7 @@ interface Props {
 }
 
 export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
-  const { db, users, saveUser, settings } = useStore();
-  const owner = users.find((u) => u.id === swing.userId);
-  const metrics = useSwingMetrics(swing);
+  const { db, users, saveUser } = useStore();
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [speed, setSpeed] = useState(0.25);
   const [playing, setPlaying] = useState(false);
@@ -48,6 +44,7 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
     setPending([]);
   };
   const pickTool = (t: Tool | null) => { setTool(t); setPending([]); video?.pause(); };
+  const owner = users.find((u) => u.id === swing.userId);
   const bestId = owner?.bestSwingIds[swing.angle];
   const isBest = bestId === swing.id;
 
@@ -135,15 +132,6 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
       </div>
 
       <MetricsPanel swing={swing} best={best} />
-
-      {metrics && owner && (
-        <CoachPanel
-          target={{ kind: 'swing', id: swing.id }}
-          title="AI 教練點評"
-          buttonLabel={settings.uploadKeyframes ? '請 AI 教練點評這支（附 4 張截圖）' : '請 AI 教練點評這支'}
-          build={() => swingRequest(db, swing, owner, metrics, settings.uploadKeyframes)}
-        />
-      )}
 
       <button class="danger" onClick={onDelete}>刪除這支揮桿</button>
     </>

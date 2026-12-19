@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CLUBS } from '../../storage/db';
 import { AutoSaveField } from '../AutoSaveField';
-import { estimateCostUsd } from '../../coach/prompt';
-import { listCoachReplies } from '../../storage/db';
 import type { User } from '../../storage/types';
 import { useStore } from '../store';
 
@@ -33,11 +31,7 @@ export function SettingsPage() {
           />
           <span>分析時上傳 4 張關鍵截圖（完整影片不會上傳）</span>
         </label>
-        <p class="muted">
-          金鑰只存在這支手機裡，App 會直接從手機呼叫 Claude API（使用 Claude Opus 5.5）。為了安全，建議在 Claude Console
-          另外開一個只給這個 App 用的工作區和金鑰，設定每月花費上限和到期日；金鑰外流時直接在 Console 停用即可。
-        </p>
-        <CoachCost />
+        <p class="muted">金鑰只存在這支手機裡。</p>
       </section>
 
       <StorageCard />
@@ -117,29 +111,5 @@ function StorageCard() {
         {persisted === null ? '' : persisted ? '✅ 資料已設為永久保存' : '⚠️ 資料尚未設為永久保存（加入主畫面後會改善）'}
       </p>
     </section>
-  );
-}
-
-/** This month's AI coach usage across both users (estimate from token counts). */
-function CoachCost() {
-  const { db, users } = useStore();
-  const [summary, setSummary] = useState<{ count: number; usd: number } | null>(null);
-  useEffect(() => {
-    void (async () => {
-      const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
-      const replies = (await Promise.all(users.map((u) => listCoachReplies(db, u.id)))).flat()
-        .filter((r) => r.createdAt >= start.getTime());
-      const usd = replies.reduce((sum, r) => sum + estimateCostUsd({
-        input: r.inputTokens, output: r.outputTokens, cacheWrite: r.cacheWriteTokens, cacheRead: r.cacheReadTokens,
-      }), 0);
-      setSummary({ count: replies.length, usd });
-    })();
-  }, [users]);
-  if (!summary) return null;
-  return (
-    <div class="spread-row">
-      <span>本月 AI 教練</span>
-      <span class="muted">{summary.count} 次 · 約 US${summary.usd.toFixed(2)}</span>
-    </div>
   );
 }

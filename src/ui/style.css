@@ -246,16 +246,3 @@ textarea {
 .timeline li:first-child { border-top: 0; }
 .timeline .when { color: var(--muted); flex: none; width: 3.6em; font-variant-numeric: tabular-nums; }
 .alert { border-color: #c0392b; }
-
-/* AI coach */
-.coach h3 { font-size: 16px; margin: 14px 0 4px; }
-.coach-text p { margin: 6px 0; line-height: 1.65; font-size: 16px; }
-.coach-li { padding-left: 1.1em; text-indent: -1.1em; }
-.coach-question { color: var(--green-2); font-weight: 600; margin: 16px 0 4px; }
-.coach-ask { display: flex; gap: 8px; margin-top: 12px; }
-.coach-ask input {
-  flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
-  background: var(--bg); color: var(--text);
-}
-.small { font-size: 13px; }
-.link.small { font-size: 13px; padding: 0; }

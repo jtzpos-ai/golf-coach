@@ -200,20 +200,6 @@ export async function deleteSwing(db: DB, id: string): Promise<void> {
   if (swing) await refreshConsistency(db, swing.sessionId);
 }
 
-export async function saveCoachReply(db: DB, reply: CoachReply): Promise<void> {
-  await db.put('coachReplies', reply);
-}
-
-/** Newest first. */
-export async function listCoachReplies(db: DB, userId: string): Promise<CoachReply[]> {
-  const all = await db.getAllFromIndex('coachReplies', 'byUser', userId);
-  return all.sort((a, b) => b.createdAt - a.createdAt);
-}
-
-export async function getCoachReply(db: DB, id: string): Promise<CoachReply | undefined> {
-  return db.get('coachReplies', id);
-}
-
 /** Ask Safari not to evict our data under storage pressure. */
 export async function requestPersistence(): Promise<boolean> {
   if (!navigator.storage?.persist) return false;
