@@ -12,6 +12,18 @@ export interface User {
   handedness: Handedness;
   clubs: string[];
   bestSwingIds: Partial<Record<CameraAngle, string>>;
+  /** Display order; Junho is seeded first. */
+  createdAt?: number;
+  /** Coach notes pinned as tracked problems. Optional: absent on older records. */
+  issuePins?: IssuePin[];
+}
+
+export interface IssuePin {
+  /** IssueKey: `${angle}:${metric}:${side}` */
+  key: string;
+  note: string;
+  sessionId: string;
+  date: string;
 }
 
 export interface Session {
@@ -57,17 +69,24 @@ export interface CoachReply {
 
 export type IssueStatus = 'open' | 'improving' | 'resolved' | 'relapsed';
 
+/** Derived from sessions by `trackIssues`; rebuilt after every change, never edited directly. */
 export interface Issue {
-  id: string;
+  id: string; // `${userId}:${key}`
   userId: string;
+  key: string;
   angle: CameraAngle;
   metric: string;
+  side: 'low' | 'high';
+  limit: number;
   name: string;
   source: 'auto' | 'coach';
+  coachNote: string | null;
   status: IssueStatus;
   firstSessionId: string;
-  resolvedAt: number | null;
-  history: { sessionId: string; median: number }[];
+  firstDate: string;
+  /** Date the latest resolution happened (3 sessions in a row within range). */
+  resolvedDate: string | null;
+  history: { sessionId: string; date: string; median: number; out: boolean }[];
 }
 
 export interface TimelineEvent {

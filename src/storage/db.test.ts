@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deleteSwing, getSession, getSettings, listSessionSwings, listUsers, newId, openGolfDB,
-  refreshConsistency, saveSwing, saveUser, sessionForDate, updateSettings,
+  listIssues, listTimeline, refreshConsistency, saveSwing, saveUser, sessionForDate, updateSettings,
 } from './db';
 
 const freshDB = () => openGolfDB(`test-${newId()}`);
@@ -79,5 +79,25 @@ describe('swings and sessions', () => {
 
     await deleteSwing(db, ids[3]); // drop the odd one out
     expect((await getSession(db, session.id))!.consistency.dtl).toBe(100);
+  });
+
+  it('rebuilds issues and the timeline when sessions change', async () => {
+    const db = await openGolfDB(`t-${Math.random()}`);
+    const [u] = await listUsers(db);
+    const add = async (date: string, spine: number) => {
+      const session = await sessionForDate(db, u.id, date);
+      await saveSwing(db, {
+        id: newId(), sessionId: session.id, userId: u.id, angle: 'dtl', club: '7I', video: null, thumbnail: null,
+        keyframes: [], pose: null, source: { name: 'x', start: 0, end: 1 }, phases: null,
+        metrics: { spineAngleChange: { value: spine, reliable: true } }, createdAt: Date.parse(date),
+      });
+      await refreshConsistency(db, session.id);
+    };
+    await add('2026-12-01', -12);
+    expect((await listIssues(db, u.id)).map((i) => i.status)).toEqual(['open']);
+    for (const d of ['2026-12-08', '2026-12-15', '2026-12-22']) await add(d, -1);
+    const [issue] = await listIssues(db, u.id);
+    expect(issue.status).toBe('resolved');
+    expect((await listTimeline(db, u.id)).map((e) => e.kind)).toEqual(['resolved', 'milestone', 'found']);
   });
 });

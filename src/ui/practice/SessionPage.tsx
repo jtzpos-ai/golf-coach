@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { consistency, MIN_SWINGS, type ConsistencyResult } from '../../consistency/consistency';
 import { METRICS } from '../../metrics/definitions';
-import { getSession, listSessionSwings, saveSession } from '../../storage/db';
+import { getSession, listSessionSwings, refreshIssues, saveSession } from '../../storage/db';
+import { problemsFor } from '../../metrics/thresholds';
 import type { CameraAngle, Session, Swing } from '../../storage/types';
 import { ImportFlow } from '../import/ImportFlow';
 import { SwingDetail, SwingGrid } from '../swing/SwingDetail';
+import { AutoSaveField } from '../AutoSaveField';
 import { useStore } from '../store';
 
 const ANGLE_LABEL: Record<CameraAngle, string> = { dtl: '後方', faceOn: '正面' };
@@ -53,7 +55,7 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
       <section class="card">
         <label class="field">
           <span>練習場</span>
-          <TextField
+          <AutoSaveField
             value={session.range}
             placeholder="例如：大直練習場"
             onCommit={(range) => { void save({ range }); void updateSettings({ lastRange: range }); }}
@@ -77,7 +79,7 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
         </div>
         <label class="field">
           <span>球數</span>
-          <TextField
+          <AutoSaveField
             type="number"
             value={session.ballCount?.toString() ?? ''}
             placeholder="例如：100"
@@ -86,13 +88,14 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
         </label>
         <label class="field">
           <span>教練重點</span>
-          <TextField
+          <AutoSaveField
             multiline
             value={session.coachNote}
             placeholder="教練今天說了什麼？例如：上桿時右膝不要打直"
             onCommit={(coachNote) => save({ coachNote })}
           />
         </label>
+        {session.coachNote && <PinIssue session={session} />}
       </section>
 
       <input
@@ -141,25 +144,6 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
   );
 }
 
-/** Text input that saves on blur, so typing doesn't write to the database per keystroke. */
-function TextField({ value, onCommit, multiline, ...rest }: {
-  value: string; onCommit: (v: string) => void; multiline?: boolean; placeholder?: string; type?: 'text' | 'number';
-}) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const props = {
-    value: draft,
-    placeholder: rest.placeholder,
-    onInput: (e: Event) => setDraft((e.currentTarget as HTMLInputElement).value),
-    onBlur: () => { const v = draft.trim(); if (v !== value) onCommit(v); },
-  };
-  return multiline
-    ? <textarea rows={3} {...props} />
-    : rest.type === 'number'
-      ? <input type="number" inputMode="numeric" {...props} />
-      : <input type="text" {...props} />;
-}
-
 export function consistencyWord(score: number): string {
   return score >= 80 ? '很穩定' : score >= 60 ? '還算穩定' : score >= 40 ? '有些起伏' : '起伏很大';
 }
@@ -192,5 +176,59 @@ function ConsistencyCard({ title, count, result }: { title: string; count: numbe
         </>
       )}
     </section>
+  );
+}
+
+/** Pin this session's coach note to a measurable problem so it gets tracked. */
+function PinIssue({ session }: { session: Session }) {
+  const { db, currentUser, saveUser } = useStore();
+  const [picking, setPicking] = useState(false);
+  const [angle, setAngle] = useState<CameraAngle>('dtl');
+  const pins = currentUser.issuePins ?? [];
+  const mine = pins.filter((p) => p.sessionId === session.id);
+  const nameOf = (key: string) => {
+    const [a] = key.split(':') as [CameraAngle];
+    return problemsFor(a).find((p) => p.key === key)?.bound.name ?? key;
+  };
+  const setPins = async (next: typeof pins) => {
+    await saveUser({ ...currentUser, issuePins: next });
+    await refreshIssues(db, currentUser.id);
+  };
+
+  return (
+    <div class="field">
+      {mine.map((p) => (
+        <div key={p.key} class="spread-row" style={{ borderTop: 0 }}>
+          <span>📌 已追蹤：{nameOf(p.key)}</span>
+          <button class="link" style={{ fontSize: 15 }} onClick={() => setPins(pins.filter((x) => x.key !== p.key))}>取消</button>
+        </div>
+      ))}
+      {!picking ? (
+        <button class="secondary" style={{ marginTop: 0 }} onClick={() => setPicking(true)}>📌 把教練重點變成追蹤的問題</button>
+      ) : (
+        <div class="card" style={{ marginBottom: 0 }}>
+          <p class="muted" style={{ marginTop: 0 }}>教練說的對應到哪一項？之後每次練習都會追蹤它。</p>
+          <div class="chips" style={{ marginBottom: 10 }}>
+            {(['dtl', 'faceOn'] as const).map((a) => (
+              <button key={a} class={`chip ${angle === a ? 'on' : ''}`} onClick={() => setAngle(a)}>{ANGLE_LABEL[a]}拍</button>
+            ))}
+          </div>
+          <div class="chips">
+            {problemsFor(angle).map((p) => (
+              <button
+                key={p.key}
+                class={`chip ${pins.some((x) => x.key === p.key) ? 'on' : ''}`}
+                onClick={async () => {
+                  await setPins([...pins.filter((x) => x.key !== p.key),
+                    { key: p.key, note: session.coachNote, sessionId: session.id, date: session.date }]);
+                  setPicking(false);
+                }}
+              >{p.bound.name}</button>
+            ))}
+          </div>
+          <button class="secondary" onClick={() => setPicking(false)}>取消</button>
+        </div>
+      )}
+    </div>
   );
 }

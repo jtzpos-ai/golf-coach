@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { consistency } from '../consistency/consistency';
+import { trackIssues } from '../issues/issues';
 import type {
   AppSettings, CoachReply, Issue, Session, Swing, TimelineEvent, User,
 } from './types';
@@ -48,9 +49,9 @@ export async function openGolfDB(name = DB_NAME): Promise<DB> {
   return db;
 }
 
-function makeUser(name: string): User {
+function makeUser(name: string, createdAt: number): User {
   return {
-    id: newId(), name, heightCm: null, handedness: 'right',
+    id: newId(), name, createdAt, heightCm: null, handedness: 'right',
     clubs: [...DEFAULT_CLUBS], bestSwingIds: {},
   };
 }
@@ -58,8 +59,8 @@ function makeUser(name: string): User {
 /** First launch: create Junho and Bernice and point settings at Junho. */
 async function seed(db: DB): Promise<void> {
   if (await db.get('settings', SETTINGS_KEY)) return;
-  const junho = makeUser('Junho');
-  const bernice = makeUser('Bernice');
+  const junho = makeUser('Junho', 1);
+  const bernice = makeUser('Bernice', 2);
   const tx = db.transaction(['users', 'settings'], 'readwrite');
   await tx.objectStore('users').put(junho);
   await tx.objectStore('users').put(bernice);
@@ -70,8 +71,9 @@ async function seed(db: DB): Promise<void> {
   await tx.done;
 }
 
+/** In a stable order (keys are random UUIDs, so storage order isn't). */
 export async function listUsers(db: DB): Promise<User[]> {
-  return db.getAll('users');
+  return (await db.getAll('users')).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.name.localeCompare(b.name));
 }
 
 export async function saveUser(db: DB, user: User): Promise<void> {
@@ -138,7 +140,39 @@ export async function refreshConsistency(db: DB, sessionId: string): Promise<Ses
   const clubs = [...new Set([...session.clubs, ...swings.map((s) => s.club).filter(Boolean)])];
   const updated = { ...session, consistency: next, clubs };
   await saveSession(db, updated);
+  await refreshIssues(db, session.userId);
   return updated;
+}
+
+/** Rebuild a user's issues and growth timeline from all their sessions. */
+export async function refreshIssues(db: DB, userId: string): Promise<void> {
+  const [user, sessions, swings] = await Promise.all([
+    db.get('users', userId),
+    db.getAllFromIndex('sessions', 'byUser', userId),
+    db.getAllFromIndex('swings', 'byUser', userId),
+  ]);
+  const points = sessions.map((s) => ({
+    sessionId: s.id, date: s.date, createdAt: s.createdAt,
+    swings: swings.filter((w) => w.sessionId === s.id).map((w) => ({ angle: w.angle, metrics: w.metrics })),
+  }));
+  const { issues, events } = trackIssues(userId, points, user?.issuePins ?? []);
+  const tx = db.transaction(['issues', 'timelineEvents'], 'readwrite');
+  const iStore = tx.objectStore('issues'), eStore = tx.objectStore('timelineEvents');
+  for (const k of await iStore.index('byUser').getAllKeys(userId)) await iStore.delete(k);
+  for (const k of await eStore.index('byUser').getAllKeys(userId)) await eStore.delete(k);
+  for (const i of issues) await iStore.put(i);
+  for (const e of events) await eStore.put(e);
+  await tx.done;
+}
+
+export async function listIssues(db: DB, userId: string): Promise<Issue[]> {
+  return db.getAllFromIndex('issues', 'byUser', userId);
+}
+
+/** Newest first. */
+export async function listTimeline(db: DB, userId: string): Promise<TimelineEvent[]> {
+  const all = await db.getAllFromIndex('timelineEvents', 'byUser', userId);
+  return all.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export async function saveSwing(db: DB, swing: Swing): Promise<void> {

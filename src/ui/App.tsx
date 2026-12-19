@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
+import { recomputeUserMetrics } from '../storage/recompute';
 import * as storage from '../storage/db';
 import type { AppSettings, User } from '../storage/types';
 import { StoreContext, type AppStore } from './store';
@@ -40,9 +41,14 @@ export function App() {
 
   const saveUser = useCallback(async (user: User) => {
     if (!db) return;
+    const before = users.find((u) => u.id === user.id);
     await storage.saveUser(db, user);
     setUsers(await storage.listUsers(db));
-  }, [db]);
+    // Stored metrics depend on height and handedness.
+    if (before && (before.heightCm !== user.heightCm || before.handedness !== user.handedness)) {
+      await recomputeUserMetrics(db, user.id);
+    }
+  }, [db, users]);
 
   if (error) return <div class="page"><p class="error">無法開啟資料庫：{error}</p></div>;
   if (!db || !settings) return <div class="page"><p>載入中…</p></div>;

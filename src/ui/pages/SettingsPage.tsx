@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CLUBS } from '../../storage/db';
+import { AutoSaveField } from '../AutoSaveField';
 import type { User } from '../../storage/types';
 import { useStore } from '../store';
 
@@ -40,14 +41,6 @@ export function SettingsPage() {
 
 function UserCard({ user }: { user: User }) {
   const { saveUser } = useStore();
-  const [name, setName] = useState(user.name);
-  const [height, setHeight] = useState(user.heightCm?.toString() ?? '');
-
-  useEffect(() => {
-    setName(user.name);
-    setHeight(user.heightCm?.toString() ?? '');
-  }, [user]);
-
   const commit = (patch: Partial<User>) => saveUser({ ...user, ...patch });
 
   const toggleClub = (club: string) => {
@@ -62,25 +55,21 @@ function UserCard({ user }: { user: User }) {
       <h2>{user.name}</h2>
       <label class="field">
         <span>名字</span>
-        <input
-          value={name}
-          onInput={(e) => setName(e.currentTarget.value)}
-          onBlur={() => name.trim() && name !== user.name && commit({ name: name.trim() })}
-        />
+        <AutoSaveField value={user.name} onCommit={(v) => { if (v) void commit({ name: v }); }} />
       </label>
       <label class="field">
         <span>身高（公分）</span>
-        <input
+        <AutoSaveField
           type="number"
-          inputMode="numeric"
           min={100}
           max={230}
           placeholder="用來把移動量換算成公分"
-          value={height}
-          onInput={(e) => setHeight(e.currentTarget.value)}
-          onBlur={() => {
-            const cm = Number(height);
-            void commit({ heightCm: height && cm >= 100 && cm <= 230 ? cm : null });
+          value={user.heightCm?.toString() ?? ''}
+          onCommit={(raw) => {
+            const cm = Number(raw);
+            if (!raw) void commit({ heightCm: null });
+            else if (cm >= 100 && cm <= 230 && cm !== user.heightCm) void commit({ heightCm: cm });
+            // Anything else is a half-typed number: wait for more.
           }}
         />
       </label>

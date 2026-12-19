@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { countSessionSwings, listSessions, localDate, sessionForDate } from '../../storage/db';
-import type { Session } from '../../storage/types';
+import { countSessionSwings, listIssues, listSessions, localDate, sessionForDate } from '../../storage/db';
+import type { Issue, Session } from '../../storage/types';
 import { consistencyWord, formatDate, SessionPage } from '../practice/SessionPage';
 import { useStore } from '../store';
 
@@ -10,8 +10,10 @@ export function PracticePage() {
   const { db, currentUser, settings } = useStore();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [relapsed, setRelapsed] = useState<Issue[]>([]);
 
   const reload = async () => {
+    setRelapsed((await listIssues(db, currentUser.id)).filter((i) => i.status === 'relapsed'));
     const sessions = await listSessions(db, currentUser.id);
     const all = await Promise.all(sessions.map(async (session) => ({ session, swings: await countSessionSwings(db, session.id) })));
     // Hide sessions that were opened but never used.
@@ -31,6 +33,13 @@ export function PracticePage() {
   return (
     <>
       <h1>練習</h1>
+      {relapsed.length > 0 && (
+        <section class="card alert">
+          <h2>⚠️ 這些問題又出現了</h2>
+          {relapsed.map((i) => <p key={i.id} style={{ margin: '4px 0' }}>{i.name}</p>)}
+          <p class="muted">之前已經改善過，今天練習時多留意。詳情在「進步」。</p>
+        </section>
+      )}
       <section class="card">
         <h2>本週重點</h2>
         {focus ? (

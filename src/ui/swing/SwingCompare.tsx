@@ -68,7 +68,9 @@ function ThumbPicker({ swings, bestIds, onPick }: { swings: Swing[]; bestIds: Se
   );
 }
 
-function ComparePlayer({ a, b, onBack }: { a: Swing; b: Swing; onBack: () => void }) {
+export function ComparePlayer({ a, b, onBack, labels = ['這支', '比較'] }: {
+  a: Swing; b: Swing; onBack: () => void; labels?: [string, string];
+}) {
   const { users } = useStore();
   const videos = useRef<[HTMLVideoElement | null, HTMLVideoElement | null]>([null, null]);
   const [progress, setProgress] = useState(0); // 0 = address … 3 = finish
@@ -114,7 +116,7 @@ function ComparePlayer({ a, b, onBack }: { a: Swing; b: Swing; onBack: () => voi
       <div class="compare-grid">
         {[a, b].map((s, i) => (
           <div key={s.id}>
-            <div class="compare-label">{i === 0 ? '這支' : '比較'}：{name(s)} · {s.club}</div>
+            <div class="compare-label">{labels[i]}：{name(s)} · {s.club}</div>
             <SwingStage swing={s} layers={LAYERS} maxVh={52} onVideo={(v) => { videos.current[i] = v; v?.pause(); }} />
           </div>
         ))}
@@ -145,7 +147,7 @@ function ComparePlayer({ a, b, onBack }: { a: Swing; b: Swing; onBack: () => voi
       {ma && mb && (
         <section class="card metrics">
           <h2>數據比較</h2>
-          <div class="metric-row compare-head"><span /><span>這支</span><span>比較</span></div>
+          <div class="metric-row compare-head"><span /><span>{labels[0]}</span><span>{labels[1]}</span></div>
           {metricIdsFor(a.angle).filter((id) => ma[id] && mb[id]).map((id) => (
             <div key={id} class="metric">
               <div class="metric-row compare-row">
