@@ -186,3 +186,6 @@
 - 離線驗證（production build）：第一次上線分析後關掉伺服器 → 重新整理可開啟 → 離線再分析 5 支揮桿成功，速度和上線時相同（71 秒）。註：Chrome 的「離線模擬」會讓分析慢 10 倍，真正斷線時不會
 - 拍攝指引：匯入按鈕下方、設定頁都可開啟
 - 錯誤處理：空間不足、影片格式無法讀取改為白話說明與下一步
+
+**完成：階段 9 第 6 項（部署）**：GitHub 程式庫 `jtzpos-ai/golf-coach`（公開），推送到 main 會自動測試＋部署到 https://jtzpos-ai.github.io/golf-coach/ 。已確認網站、Service Worker、MediaPipe 模型都能正常載入。需要個人影片的測試在 CI 上自動略過。
+- 剩下第 7 項：在 iPhone 上「加入主畫面」並實機驗收（含 LINE 分享）
