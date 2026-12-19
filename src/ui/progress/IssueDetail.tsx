@@ -5,6 +5,8 @@ import { median } from '../../issues/issues';
 import { listSessionSwings } from '../../storage/db';
 import type { Issue, IssueStatus, Swing } from '../../storage/types';
 import { formatDate } from '../practice/SessionPage';
+import { CoachPanel } from '../coach/CoachPanel';
+import { issueRequest } from '../coach/requests';
 import { useStore } from '../store';
 import { ComparePlayer } from '../swing/SwingCompare';
 import { TrendChart } from './TrendChart';
@@ -29,7 +31,7 @@ async function representative(db: ReturnType<typeof useStore>['db'], issue: Issu
 }
 
 export function IssueDetail({ issue, onBack }: { issue: Issue; onBack: () => void }) {
-  const { db } = useStore();
+  const { db, currentUser } = useStore();
   const [pair, setPair] = useState<[Swing, Swing] | null>(null);
   const [comparing, setComparing] = useState(false);
   const metric = issue.metric as MetricId;
@@ -79,6 +81,13 @@ export function IssueDetail({ issue, onBack }: { issue: Issue; onBack: () => voi
           format={(v) => formatMetric(metric, Math.round(v * 100) / 100)}
         />
       </section>
+
+      <CoachPanel
+        target={{ kind: 'issue', id: issue.id }}
+        title="AI 教練建議"
+        buttonLabel="問 AI 教練怎麼改善"
+        build={() => issueRequest(currentUser, issue)}
+      />
 
       {pair ? (
         <button class="primary" onClick={() => setComparing(true)}>

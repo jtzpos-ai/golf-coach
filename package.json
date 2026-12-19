@@ -13,6 +13,7 @@
     "postinstall": "node -e \"require('fs').cpSync('node_modules/@mediapipe/tasks-vision/wasm','public/mediapipe/wasm',{recursive:true})\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@mediapipe/tasks-vision": "^1.4.0",
     "idb": "^8.0.4",
     "mediabunny": "^1.66.8",

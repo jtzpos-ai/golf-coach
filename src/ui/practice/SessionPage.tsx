@@ -7,6 +7,8 @@ import type { CameraAngle, Session, Swing } from '../../storage/types';
 import { ImportFlow } from '../import/ImportFlow';
 import { SwingDetail, SwingGrid } from '../swing/SwingDetail';
 import { AutoSaveField } from '../AutoSaveField';
+import { CoachPanel } from '../coach/CoachPanel';
+import { sessionRequest } from '../coach/requests';
 import { useStore } from '../store';
 
 const ANGLE_LABEL: Record<CameraAngle, string> = { dtl: '後方', faceOn: '正面' };
@@ -128,6 +130,16 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
           result={consistency(swings.filter((s) => s.angle === a && s.metrics).map((s) => s.metrics!))}
         />
       ))}
+
+      {swings.length > 0 && (
+        <CoachPanel
+          target={{ kind: 'session', id: session.id }}
+          title="AI 教練練習總結"
+          buttonLabel="請 AI 教練總結這次練習"
+          build={() => sessionRequest(db, session, currentUser)}
+          onSaved={(reply) => save({ aiSummaryId: reply.id })}
+        />
+      )}
 
       {importing && (
         <ImportFlow
