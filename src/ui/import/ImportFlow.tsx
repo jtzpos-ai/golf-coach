@@ -6,7 +6,7 @@ import { computeMetrics } from '../../metrics/metrics';
 import type { Spot } from '../../segment/detect';
 import { cutClip, grabFrames } from '../../segment/clip';
 import { LONG_VIDEO_SECONDS, NoGolferError, scanLongVideo, videoDuration, type ScanProgress } from '../../segment/scan';
-import { localDate, newId, saveSwing, sessionForDate } from '../../storage/db';
+import { localDate, newId, refreshConsistency, saveSwing, sessionForDate } from '../../storage/db';
 import type { CameraAngle } from '../../storage/types';
 import { useStore } from '../store';
 
@@ -48,7 +48,12 @@ function useWakeLock(active: boolean) {
   }, [active]);
 }
 
-export function ImportFlow({ files, onClose }: { files: File[]; onClose: (saved: number) => void }) {
+export function ImportFlow({ files, date: sessionDate, onClose }: {
+  files: File[];
+  /** Practice date to file the swings under; defaults to the video's date. */
+  date?: string;
+  onClose: (saved: number) => void;
+}) {
   const { db, users, currentUser } = useStore();
   const [step, setStep] = useState<Step>({ kind: 'scanning', fileIndex: 0, progress: null });
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -60,7 +65,7 @@ export function ImportFlow({ files, onClose }: { files: File[]; onClose: (saved:
   useWakeLock(step.kind === 'scanning' || step.kind === 'saving');
 
   const user = users.find((u) => u.id === userId) ?? currentUser;
-  const date = useMemo(() => localDate(new Date(files[0]?.lastModified ?? Date.now())), [files]);
+  const date = useMemo(() => sessionDate ?? localDate(new Date(files[0]?.lastModified ?? Date.now())), [files, sessionDate]);
 
   // Scan every file, then show the review list.
   useEffect(() => {
@@ -127,6 +132,7 @@ export function ImportFlow({ files, onClose }: { files: File[]; onClose: (saved:
           phases, metrics, createdAt: Date.now() + i,
         });
       }
+      await refreshConsistency(db, session.id);
       onClose(kept.length);
     } catch (e) {
       if (!signal.aborted) setStep({ kind: 'error', message: `儲存失敗：${e instanceof Error ? e.message : String(e)}` });

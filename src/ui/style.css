@@ -188,3 +188,25 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .compare-head { font-size: 13px; color: var(--muted); }
 .compare-row span { text-align: left; }
 .stage canvas.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+
+/* Practice log */
+textarea {
+  font: inherit; font-size: 16px; resize: vertical;
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  background: var(--bg); color: var(--text);
+}
+.focus-note { font-size: 17px; line-height: 1.5; margin: 0 0 6px; white-space: pre-wrap; }
+.session-row {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  text-align: left; margin-bottom: 10px; line-height: 1.6;
+}
+.session-score { display: flex; flex-direction: column; align-items: center; flex: none; }
+.score-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.score { font-size: 44px; font-weight: 700; color: var(--green-2); line-height: 1; font-variant-numeric: tabular-nums; }
+.score.small { font-size: 26px; }
+@media (prefers-color-scheme: dark) { .score { color: var(--accent); } }
+.spread-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 8px 0; border-top: 1px solid var(--border);
+}
+.spread-row > .muted { white-space: nowrap; }

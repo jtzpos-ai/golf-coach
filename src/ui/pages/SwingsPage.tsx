@@ -1,48 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { deleteSwing, listAllSwings, listSwings } from '../../storage/db';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { listSwings } from '../../storage/db';
 import type { Swing } from '../../storage/types';
 import { ImportFlow } from '../import/ImportFlow';
-import { SwingCompare } from '../swing/SwingCompare';
-import { SwingViewer } from '../swing/SwingViewer';
+import { SwingDetail, SwingGrid } from '../swing/SwingDetail';
 import { useStore } from '../store';
 
 export function SwingsPage() {
-  const { db, users, currentUser, saveUser } = useStore();
+  const { db, currentUser } = useStore();
   const [swings, setSwings] = useState<Swing[] | null>(null);
   const [importing, setImporting] = useState<File[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [comparing, setComparing] = useState<Swing[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = () => listSwings(db, currentUser.id).then(setSwings);
-  useEffect(() => { setOpenId(null); setComparing(null); void reload(); }, [currentUser.id]);
+  useEffect(() => { setOpenId(null); void reload(); }, [currentUser.id]);
 
   const open = swings?.find((s) => s.id === openId);
-  if (open && comparing) {
-    return <SwingCompare swing={open} candidates={comparing} onBack={() => setComparing(null)} />;
-  }
   if (open) {
-    return (
-      <SwingViewer
-        swing={open}
-        onBack={() => setOpenId(null)}
-        onCompare={async () => setComparing(await listAllSwings(db))}
-        onDelete={async () => {
-          await deleteSwing(db, open.id);
-          // A deleted swing can't stay anyone's benchmark.
-          for (const u of users) {
-            if (u.bestSwingIds[open.angle] === open.id) {
-              const bestSwingIds = { ...u.bestSwingIds };
-              delete bestSwingIds[open.angle];
-              await saveUser({ ...u, bestSwingIds });
-            }
-          }
-          setOpenId(null);
-          void reload();
-        }}
-      />
-    );
+    return <SwingDetail swing={open} onBack={() => setOpenId(null)} onDeleted={() => { setOpenId(null); void reload(); }} />;
   }
 
   return (
@@ -83,24 +59,5 @@ export function SwingsPage() {
         />
       )}
     </>
-  );
-}
-
-function SwingGrid({ swings, bestIds, onOpen }: { swings: Swing[]; bestIds: Set<string | undefined>; onOpen: (id: string) => void }) {
-  const urls = useMemo(
-    () => new Map(swings.map((s) => [s.id, s.thumbnail ? URL.createObjectURL(s.thumbnail) : null])),
-    [swings],
-  );
-  useEffect(() => () => urls.forEach((u) => u && URL.revokeObjectURL(u)), [urls]);
-
-  return (
-    <div class="thumb-grid">
-      {swings.map((s) => (
-        <button key={s.id} class="thumb" onClick={() => onOpen(s.id)}>
-          {urls.get(s.id) ? <img src={urls.get(s.id)!} alt="" /> : <div class="thumb-empty" />}
-          <span class="thumb-time">{bestIds.has(s.id) ? '⭐ ' : ''}{s.club}</span>
-        </button>
-      ))}
-    </div>
   );
 }

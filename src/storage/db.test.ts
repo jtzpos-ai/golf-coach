@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { getSettings, listUsers, newId, openGolfDB, saveUser, updateSettings } from './db';
+import {
+  deleteSwing, getSession, getSettings, listSessionSwings, listUsers, newId, openGolfDB,
+  refreshConsistency, saveSwing, saveUser, sessionForDate, updateSettings,
+} from './db';
 
 const freshDB = () => openGolfDB(`test-${newId()}`);
 
@@ -52,5 +55,29 @@ describe('swings and sessions', () => {
     await saveSwing(db, { ...base, id: 's1', createdAt: 1 });
     await saveSwing(db, { ...base, id: 's2', createdAt: 2 });
     expect((await listSwings(db, user.id)).map((s) => s.id)).toEqual(['s2', 's1']);
+  });
+
+  it('scores session consistency per angle and updates it on delete', async () => {
+    const db = await openGolfDB(`t-${Math.random()}`);
+    const [u] = await listUsers(db);
+    const session = await sessionForDate(db, u.id, '2026-12-19');
+    const metrics = (tempo: number) => ({ tempoRatio: { value: tempo, reliable: true } });
+    const ids: string[] = [];
+    for (const [i, tempo] of [3, 3, 3, 6].entries()) {
+      const id = newId(); ids.push(id);
+      await saveSwing(db, {
+        id, sessionId: session.id, userId: u.id, angle: 'dtl', club: '7I', video: null, thumbnail: null,
+        keyframes: [], pose: null, source: { name: 'x', start: 0, end: 1 }, phases: null,
+        metrics: metrics(tempo), createdAt: i,
+      });
+    }
+    const scored = (await refreshConsistency(db, session.id))!;
+    expect(scored.consistency.dtl).toBeLessThan(100);
+    expect(scored.consistency.faceOn).toBeUndefined();
+    expect(scored.clubs).toEqual(['7I']);
+    expect((await listSessionSwings(db, session.id)).map((s) => s.id)).toEqual(ids);
+
+    await deleteSwing(db, ids[3]); // drop the odd one out
+    expect((await getSession(db, session.id))!.consistency.dtl).toBe(100);
   });
 });

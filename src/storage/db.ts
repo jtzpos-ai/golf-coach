@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { consistency } from '../consistency/consistency';
 import type {
   AppSettings, CoachReply, Issue, Session, Swing, TimelineEvent, User,
 } from './types';
@@ -106,6 +107,40 @@ export async function sessionForDate(db: DB, userId: string, date: string, range
   return session;
 }
 
+export async function getSession(db: DB, id: string): Promise<Session | undefined> {
+  return db.get('sessions', id);
+}
+
+export async function saveSession(db: DB, session: Session): Promise<void> {
+  await db.put('sessions', session);
+}
+
+/** A session's swings, oldest first (the order they were hit). */
+export async function listSessionSwings(db: DB, sessionId: string): Promise<Swing[]> {
+  const all = await db.getAllFromIndex('swings', 'bySession', sessionId);
+  return all.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function countSessionSwings(db: DB, sessionId: string): Promise<number> {
+  return db.countFromIndex('swings', 'bySession', sessionId);
+}
+
+/** Recompute and store a session's consistency score per camera angle. */
+export async function refreshConsistency(db: DB, sessionId: string): Promise<Session | undefined> {
+  const session = await getSession(db, sessionId);
+  if (!session) return undefined;
+  const swings = await listSessionSwings(db, sessionId);
+  const next: Session['consistency'] = {};
+  for (const angle of ['dtl', 'faceOn'] as const) {
+    const r = consistency(swings.filter((s) => s.angle === angle && s.metrics).map((s) => s.metrics!));
+    if (r) next[angle] = r.score;
+  }
+  const clubs = [...new Set([...session.clubs, ...swings.map((s) => s.club).filter(Boolean)])];
+  const updated = { ...session, consistency: next, clubs };
+  await saveSession(db, updated);
+  return updated;
+}
+
 export async function saveSwing(db: DB, swing: Swing): Promise<void> {
   await db.put('swings', swing);
 }
@@ -126,7 +161,9 @@ export async function listAllSwings(db: DB): Promise<Swing[]> {
 }
 
 export async function deleteSwing(db: DB, id: string): Promise<void> {
+  const swing = await db.get('swings', id);
   await db.delete('swings', id);
+  if (swing) await refreshConsistency(db, swing.sessionId);
 }
 
 /** Ask Safari not to evict our data under storage pressure. */

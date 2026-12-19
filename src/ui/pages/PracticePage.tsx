@@ -1,16 +1,73 @@
+import { useEffect, useState } from 'preact/hooks';
+import { countSessionSwings, listSessions, localDate, sessionForDate } from '../../storage/db';
+import type { Session } from '../../storage/types';
+import { consistencyWord, formatDate, SessionPage } from '../practice/SessionPage';
 import { useStore } from '../store';
 
+interface Row { session: Session; swings: number }
+
 export function PracticePage() {
-  const { currentUser } = useStore();
+  const { db, currentUser, settings } = useStore();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const reload = async () => {
+    const sessions = await listSessions(db, currentUser.id);
+    const all = await Promise.all(sessions.map(async (session) => ({ session, swings: await countSessionSwings(db, session.id) })));
+    // Hide sessions that were opened but never used.
+    setRows(all.filter((r) => r.swings > 0 || r.session.coachNote || r.session.ballCount)
+      .sort((a, b) => b.session.date.localeCompare(a.session.date)));
+  };
+  useEffect(() => { setOpenId(null); void reload(); }, [currentUser.id]);
+
+  if (openId) return <SessionPage sessionId={openId} onBack={() => { setOpenId(null); void reload(); }} />;
+
+  const start = async () => {
+    const s = await sessionForDate(db, currentUser.id, localDate(), settings.lastRange);
+    setOpenId(s.id);
+  };
+  const focus = rows?.find((r) => r.session.coachNote);
+
   return (
     <>
       <h1>練習</h1>
       <section class="card">
         <h2>本週重點</h2>
-        <p class="muted">還沒有紀錄。完成第一次練習後，教練重點和 AI 建議會顯示在這裡。</p>
+        {focus ? (
+          <>
+            <p class="focus-note">{focus.session.coachNote}</p>
+            <p class="muted">教練重點 · {formatDate(focus.session.date)}</p>
+          </>
+        ) : (
+          <p class="muted">還沒有教練重點。練習時記下教練說的話，下次練習前會顯示在這裡。</p>
+        )}
       </section>
-      <button class="primary big" disabled>開始今天的練習</button>
-      <p class="muted center">（{currentUser.name} 的練習紀錄功能將在階段 5 完成）</p>
+
+      <button class="primary big" onClick={start}>開始今天的練習</button>
+
+      {rows && rows.length > 0 && (
+        <>
+          <h2 style={{ marginTop: 28 }}>最近的練習</h2>
+          {rows.map(({ session: s, swings }) => (
+            <button key={s.id} class="session-row card" onClick={() => setOpenId(s.id)}>
+              <span>
+                <strong>{formatDate(s.date)}</strong>
+                <span class="muted"> {s.range}</span>
+                <br />
+                <span class="muted">
+                  {swings} 支揮桿{s.ballCount ? ` · ${s.ballCount} 球` : ''}{s.clubs.length ? ` · ${s.clubs.join(' ')}` : ''}
+                </span>
+              </span>
+              {s.consistency.dtl != null || s.consistency.faceOn != null ? (
+                <span class="session-score">
+                  <span class="score small">{s.consistency.dtl ?? s.consistency.faceOn}</span>
+                  <span class="muted">{consistencyWord((s.consistency.dtl ?? s.consistency.faceOn)!)}</span>
+                </span>
+              ) : <span class="muted">›</span>}
+            </button>
+          ))}
+        </>
+      )}
     </>
   );
 }
