@@ -172,3 +172,8 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .metric-row strong { font-variant-numeric: tabular-nums; }
 .metric.unreliable strong { color: var(--muted); font-weight: 400; }
 .small { font-size: 13px; }
+.layer-chips { margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; }
+.legend i.dashed { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 9px); }

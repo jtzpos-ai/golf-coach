@@ -32,9 +32,18 @@ await page.screenshot({ path: `${shots}/e2e-list.png` });
 await page.locator('.thumb').last().click();
 await page.locator('.stage video').waitFor();
 await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2);
-// Seek to roughly the top of the backswing (clips start 2s before it).
-await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 2.0; });
-await page.waitForTimeout(800);
-await page.screenshot({ path: `${shots}/e2e-viewer.png` });
+// Screenshot the stage at each phase (falls back to 2s if phases are missing).
+const phaseButtons = page.locator('.phase-bar button');
+if (await phaseButtons.count()) {
+  for (const [i, name] of ['address', 'top', 'impact', 'finish'].entries()) {
+    await phaseButtons.nth(i).click();
+    await page.waitForTimeout(700);
+    await page.locator('.stage').screenshot({ path: `${shots}/e2e-${name}.png` });
+  }
+} else {
+  await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 2.0; });
+  await page.waitForTimeout(800);
+}
+await page.screenshot({ path: `${shots}/e2e-viewer.png`, fullPage: true });
 console.log(secs(), 'viewer ok');
 await browser.close();

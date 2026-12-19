@@ -22,9 +22,9 @@ export function frameAt(times: Float32Array, t: number): number {
 }
 
 /** Draw the golfer's skeleton for `frame` onto a canvas covering the video. */
-export function drawSkeleton(ctx: CanvasRenderingContext2D, landmarks: Float32Array, frame: number): void {
+export function drawSkeleton(ctx: CanvasRenderingContext2D, landmarks: Float32Array, frame: number, clear = true): void {
   const { width: w, height: h } = ctx.canvas;
-  ctx.clearRect(0, 0, w, h);
+  if (clear) ctx.clearRect(0, 0, w, h);
   const o = frame * MP_LANDMARKS * MP_STRIDE;
   const pt = (i: number) => {
     const b = o + i * MP_STRIDE;

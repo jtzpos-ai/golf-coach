@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { drawSkeleton, frameAt } from '../../overlay/skeleton';
+import { drawOverlay, LAYERS, SEGMENT_COLORS, type Layer } from '../../overlay/layers';
 import type { Swing } from '../../storage/types';
 import { computeMetrics, type MetricId } from '../../metrics/metrics';
 import { formatMetric, METRICS } from '../../metrics/definitions';
@@ -19,7 +19,12 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [speed, setSpeed] = useState(0.25);
   const [playing, setPlaying] = useState(false);
-  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set<Layer>(['skeleton', 'hands', 'reference']));
+  const toggleLayer = (id: Layer) => {
+    const next = new Set(layers);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setLayers(next);
+  };
   const url = useMemo(() => (swing.video ? URL.createObjectURL(swing.video) : null), [swing]);
   const pose = swing.pose;
   const frameDur = pose && pose.times.length > 1
@@ -28,7 +33,7 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
 
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  // Redraw the skeleton whenever a new video frame is presented.
+  // Redraw the overlay whenever a new video frame is presented.
   useEffect(() => {
     const video = videoRef.current, canvas = canvasRef.current;
     if (!video || !canvas || !pose) return;
@@ -42,8 +47,7 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
         canvas.width = Math.round(rect.width * dpr);
         canvas.height = Math.round(rect.height * dpr);
       }
-      if (showSkeleton) drawSkeleton(ctx, pose.landmarks, frameAt(pose.times, video.currentTime));
-      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawOverlay(ctx, pose, swing.phases, video.currentTime, layers);
     };
     const loop = () => {
       if (stopped) return;
@@ -60,7 +64,7 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
       if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(handle);
       else cancelAnimationFrame(handle);
     };
-  }, [pose, showSkeleton, url]);
+  }, [pose, layers, url]);
 
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = speed; }, [speed]);
 
@@ -126,8 +130,20 @@ export function SwingViewer({ swing, onBack, onDelete }: { swing: Swing; onBack:
         {SPEEDS.map((s) => (
           <button key={s} class={`chip ${s === speed ? 'on' : ''}`} onClick={() => setSpeed(s)}>{s}x</button>
         ))}
-        <button class={`chip ${showSkeleton ? 'on' : ''}`} onClick={() => setShowSkeleton(!showSkeleton)}>骨架</button>
       </div>
+      <div class="chips center-row layer-chips">
+        {LAYERS.map((l) => (
+          <button key={l.id} class={`chip ${layers.has(l.id) ? 'on' : ''}`} onClick={() => toggleLayer(l.id)}>{l.label}</button>
+        ))}
+      </div>
+      {(layers.has('hands') || layers.has('head') || layers.has('hips')) && (
+        <div class="legend">
+          <span><i style={{ background: SEGMENT_COLORS.backswing }} />上桿</span>
+          <span><i style={{ background: SEGMENT_COLORS.downswing }} />下桿</span>
+          <span><i style={{ background: SEGMENT_COLORS.follow }} />送桿</span>
+          {layers.has('reference') && <span><i class="dashed" />站位位置</span>}
+        </div>
+      )}
       {!pose && <p class="muted">這支揮桿還沒有姿勢資料。</p>}
 
       <MetricsPanel swing={swing} />
