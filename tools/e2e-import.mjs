@@ -47,6 +47,20 @@ if (await phaseButtons.count()) {
 await page.screenshot({ path: `${shots}/e2e-viewer.png`, fullPage: true });
 console.log(secs(), 'viewer ok');
 
+if (process.env.DRAW) {
+  await page.locator('.phase-bar button').nth(0).click(); // address
+  await page.getByRole('button', { name: /畫線/ }).click();
+  const canvas = page.locator('.stage canvas');
+  const box = await canvas.boundingBox();
+  const at = (x, y) => canvas.click({ position: { x: box.width * x, y: box.height * y } });
+  await at(0.55, 0.92); await at(0.15, 0.45); // a plane-style line
+  await page.getByRole('button', { name: /量角度/ }).click();
+  await at(0.33, 0.33); await at(0.12, 0.55); await at(0.22, 0.72); // shoulder–hip–knee
+  await page.waitForTimeout(500);
+  await page.locator('.stage').screenshot({ path: `${shots}/e2e-draw.png` });
+  console.log(secs(), 'draw ok');
+}
+
 if (process.env.EXPORT) {
   // Dump every swing's pose + phases from IndexedDB for offline comparison.
   const dump = await page.evaluate(async () => {

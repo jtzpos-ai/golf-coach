@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { formatMetric, METRICS } from '../../metrics/definitions';
 import type { MetricId, Metrics } from '../../metrics/metrics';
+import { makeShape, POINTS_NEEDED, type Pt, type Shape, type Tool } from '../../overlay/annotations';
 import { LAYERS, SEGMENT_COLORS, type Layer } from '../../overlay/layers';
 import { getSwing } from '../../storage/db';
 import type { Swing } from '../../storage/types';
@@ -31,6 +32,18 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
   const [playing, setPlaying] = useState(false);
   const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set(DEFAULT_LAYERS));
   const [best, setBest] = useState<Swing | null>(null);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [shapes, setShapes] = useState<Shape[]>([]);
+  const [pending, setPending] = useState<Pt[]>([]);
+  const annotations = useMemo(() => ({ shapes, pending }), [shapes, pending]);
+  const tap = (p: Pt) => {
+    if (!tool) return;
+    const pts = [...pending, p];
+    if (pts.length < POINTS_NEEDED[tool]) { setPending(pts); return; }
+    setShapes([...shapes, makeShape(tool, pts)]);
+    setPending([]);
+  };
+  const pickTool = (t: Tool | null) => { setTool(t); setPending([]); video?.pause(); };
   const owner = users.find((u) => u.id === swing.userId);
   const bestId = owner?.bestSwingIds[swing.angle];
   const isBest = bestId === swing.id;
@@ -69,7 +82,10 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
         <button class="link" onClick={onBack}>‹ 返回</button>
         <span class="muted">{swing.club} · {swing.angle === 'dtl' ? '後方' : '正面'}{isBest ? ' · ⭐ 最佳' : ''}</span>
       </div>
-      <SwingStage swing={swing} layers={layers} onVideo={setVideo} speed={speed} onPlayingChange={setPlaying} />
+      <SwingStage
+        swing={swing} layers={layers} onVideo={setVideo} speed={speed} onPlayingChange={setPlaying}
+        annotations={annotations} onTap={tool ? tap : undefined}
+      />
 
       <div class="controls">
         <button onClick={() => step(-1)} aria-label="上一格">⏮</button>
@@ -98,6 +114,16 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
         ))}
       </div>
       {(layers.has('hands') || layers.has('head') || layers.has('hips')) && <TraceLegend reference={layers.has('reference')} />}
+      <div class="chips center-row layer-chips">
+        <button class={`chip ${tool === 'line' ? 'on' : ''}`} onClick={() => pickTool(tool === 'line' ? null : 'line')}>📏 畫線</button>
+        <button class={`chip ${tool === 'angle' ? 'on' : ''}`} onClick={() => pickTool(tool === 'angle' ? null : 'angle')}>📐 量角度</button>
+        {shapes.length > 0 && <button class="chip" onClick={() => { setShapes([]); setPending([]); }}>清除</button>}
+      </div>
+      {tool && (
+        <p class="muted center small">
+          {tool === 'line' ? '在影片上點兩個點畫一條線' : '依序點三個點，中間那點是角度的頂點'}（已點 {pending.length}／{POINTS_NEEDED[tool]}）
+        </p>
+      )}
       {!pose && <p class="muted">這支揮桿還沒有姿勢資料。</p>}
 
       <div class="action-row">

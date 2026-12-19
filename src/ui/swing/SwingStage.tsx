@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { drawAnnotations, type Pt, type Shape } from '../../overlay/annotations';
 import { drawOverlay, type Layer } from '../../overlay/layers';
 import type { Swing } from '../../storage/types';
 
@@ -11,10 +12,14 @@ interface Props {
   maxVh?: number;
   speed?: number;
   onPlayingChange?: (playing: boolean) => void;
+  /** Hand-drawn shapes plus points of the shape being drawn. */
+  annotations?: { shapes: Shape[]; pending: Pt[] };
+  /** When set, taps on the video add a point (normalized) instead of passing through. */
+  onTap?: (p: Pt) => void;
 }
 
 /** A swing video with its pose overlay, redrawn on every presented frame. */
-export function SwingStage({ swing, layers, onVideo, maxVh = 68, speed = 1, onPlayingChange }: Props) {
+export function SwingStage({ swing, layers, onVideo, maxVh = 68, speed = 1, onPlayingChange, annotations, onTap }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const url = useMemo(() => (swing.video ? URL.createObjectURL(swing.video) : null), [swing]);
@@ -39,6 +44,7 @@ export function SwingStage({ swing, layers, onVideo, maxVh = 68, speed = 1, onPl
         canvas.height = Math.round(rect.height * dpr);
       }
       drawOverlay(ctx, pose, swing.phases, video.currentTime, layers);
+      if (annotations) drawAnnotations(ctx, annotations.shapes, annotations.pending, aspect);
     };
     const loop = () => {
       if (stopped) return;
@@ -55,7 +61,7 @@ export function SwingStage({ swing, layers, onVideo, maxVh = 68, speed = 1, onPl
       if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(handle);
       else cancelAnimationFrame(handle);
     };
-  }, [pose, layers, url]);
+  }, [pose, layers, url, annotations]);
 
   if (!url) return <p class="muted">這支揮桿的影片已刪除。</p>;
   return (
@@ -75,7 +81,14 @@ export function SwingStage({ swing, layers, onVideo, maxVh = 68, speed = 1, onPl
         onPause={() => onPlayingChange?.(false)}
         onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; }}
       />
-      <canvas ref={canvasRef} />
+      <canvas
+        ref={canvasRef}
+        class={onTap ? 'drawing' : ''}
+        onPointerUp={onTap && ((e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onTap({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+        })}
+      />
     </div>
   );
 }

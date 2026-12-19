@@ -187,3 +187,4 @@ h2 { font-size: 17px; margin: 0 0 10px; }
 .compare-head, .compare-row { display: grid; grid-template-columns: 1fr 72px 72px; gap: 8px; text-align: right; }
 .compare-head { font-size: 13px; color: var(--muted); }
 .compare-row span { text-align: left; }
+.stage canvas.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
