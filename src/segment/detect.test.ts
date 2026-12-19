@@ -99,7 +99,7 @@ const toKp = (raw: Raw): Keypoints =>
   Object.fromEntries(Object.entries(raw).map(([k, [x, y, c]]) => [k, { x, y, c }]));
 
 function loadCoarse(): PoseFrame[] {
-  const d = JSON.parse(readFileSync(COARSE, 'utf8')) as { frames: { t: number; kp: Raw }[] };
+  const d = (existsSync(COARSE) ? JSON.parse(readFileSync(COARSE, 'utf8')) : { frames: [] }) as { frames: { t: number; kp: Raw }[] };
   return d.frames.map((f) => ({ t: f.t, people: [toKp(f.kp)] }));
 }
 function loadFine(file: string): PoseFrame[] {
@@ -120,7 +120,7 @@ describe.skipIf(!hasMedia)('IMG_7115 (17-min driver session)', () => {
     const coarse = loadCoarse();
     const spot = findGolferSpot(coarse)!;
     const found: number[] = [];
-    for (const f of readdirSync(FINE)) {
+    for (const f of (existsSync(FINE) ? readdirSync(FINE) : [])) {
       for (const s of findSwings(loadFine(f), spot, DURATION)) {
         if (!found.some((t) => Math.abs(t - s.top) < 1.5)) found.push(s.top);
       }

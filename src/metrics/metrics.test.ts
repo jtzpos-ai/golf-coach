@@ -121,7 +121,7 @@ const toKp = (raw: Raw): Keypoints =>
 const REAL = ['22.0', '43.4', '105.0', '372.8', '446.6', '635.6', '852.8', '1053.4'];
 
 describe.skipIf(!existsSync(FINE) || !existsSync(COARSE))('metrics on IMG_7115 (DTL, driver)', () => {
-  const coarse = JSON.parse(readFileSync(COARSE, 'utf8')).frames.map((f: { t: number; kp: Raw }) => ({ t: f.t, people: [toKp(f.kp)] }));
+  const coarse = (existsSync(COARSE) ? JSON.parse(readFileSync(COARSE, 'utf8')) : { frames: [] }).frames.map((f: { t: number; kp: Raw }) => ({ t: f.t, people: [toKp(f.kp)] }));
   const spot = findGolferSpot(coarse)!;
 
   it.each(REAL)('%s produces values in physically plausible ranges', (name) => {

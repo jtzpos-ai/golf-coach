@@ -95,9 +95,9 @@ const toKp = (raw: Raw): Keypoints =>
 const REAL = ['22.0', '43.4', '105.0', '372.8', '446.6', '635.6', '852.8', '1053.4'];
 
 describe.skipIf(!existsSync(FINE) || !existsSync(COARSE))('detectPhases on IMG_7115', () => {
-  const coarse = JSON.parse(readFileSync(COARSE, 'utf8')).frames.map((f: { t: number; kp: Raw }) => ({ t: f.t, people: [toKp(f.kp)] }));
+  const coarse = (existsSync(COARSE) ? JSON.parse(readFileSync(COARSE, 'utf8')) : { frames: [] }).frames.map((f: { t: number; kp: Raw }) => ({ t: f.t, people: [toKp(f.kp)] }));
   const spot = findGolferSpot(coarse)!;
-  const files = readdirSync(FINE).filter((f) => REAL.includes(f.replace('.json', '')));
+  const files = (existsSync(FINE) ? readdirSync(FINE) : []).filter((f) => REAL.includes(f.replace('.json', '')));
 
   it.each(files)('%s has plausible phase timing', (file) => {
     const raw = JSON.parse(readFileSync(`${FINE}/${file}`, 'utf8')).frames as { t: number; people: Raw[] }[];
