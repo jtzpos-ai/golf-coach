@@ -6,6 +6,7 @@ import { LAYERS, SEGMENT_COLORS, type Layer } from '../../overlay/layers';
 import { getSwing } from '../../storage/db';
 import type { Swing } from '../../storage/types';
 import { useStore } from '../store';
+import { ExportSheet } from './ExportSheet';
 import { SwingStage } from './SwingStage';
 import { useSwingMetrics } from './useSwingMetrics';
 
@@ -34,6 +35,7 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
   const [best, setBest] = useState<Swing | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [shapes, setShapes] = useState<Shape[]>([]);
+  const [exporting, setExporting] = useState(false);
   const [pending, setPending] = useState<Pt[]>([]);
   const annotations = useMemo(() => ({ shapes, pending }), [shapes, pending]);
   const tap = (p: Pt) => {
@@ -130,6 +132,12 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
         <button class={`secondary ${isBest ? 'on' : ''}`} onClick={markBest}>{isBest ? '⭐ 取消最佳揮桿' : '☆ 設為最佳揮桿'}</button>
         <button class="secondary" onClick={onCompare}>並排比較</button>
       </div>
+      {swing.video && pose && (
+        <button class="primary" style={{ marginTop: 10 }} onClick={() => { video?.pause(); setExporting(true); }}>
+          📤 分享（影片＋文字摘要）
+        </button>
+      )}
+      {exporting && <ExportSheet swing={swing} layers={layers} shapes={shapes} onClose={() => setExporting(false)} />}
 
       <MetricsPanel swing={swing} best={best} />
 
