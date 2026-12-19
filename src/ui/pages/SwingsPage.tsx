@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { listSwings } from '../../storage/db';
 import type { Swing } from '../../storage/types';
+import { GuideLink } from '../FilmingGuide';
 import { ImportFlow } from '../import/ImportFlow';
 import { SwingDetail, SwingGrid } from '../swing/SwingDetail';
 import { useStore } from '../store';
@@ -38,6 +39,7 @@ export function SwingsPage() {
       />
       <button class="primary big" onClick={() => fileRef.current?.click()}>＋ 從相簿匯入影片</button>
       <p class="muted center">可以匯入整段練習的長影片，App 會自動找出每一次揮桿。</p>
+      <GuideLink />
       {notice && <p class="notice">{notice}</p>}
 
       {swings === null ? (

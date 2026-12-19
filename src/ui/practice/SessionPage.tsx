@@ -4,6 +4,7 @@ import { METRICS } from '../../metrics/definitions';
 import { getSession, listSessionSwings, refreshIssues, saveSession } from '../../storage/db';
 import { problemsFor } from '../../metrics/thresholds';
 import type { CameraAngle, Session, Swing } from '../../storage/types';
+import { GuideLink } from '../FilmingGuide';
 import { ImportFlow } from '../import/ImportFlow';
 import { SwingDetail, SwingGrid } from '../swing/SwingDetail';
 import { AutoSaveField } from '../AutoSaveField';
@@ -111,6 +112,7 @@ export function SessionPage({ sessionId, onBack }: { sessionId: string; onBack: 
         }}
       />
       <button class="primary big" onClick={() => fileRef.current?.click()}>＋ 匯入這次的影片</button>
+      <GuideLink />
       {notice && <p class="notice">{notice}</p>}
 
       {swings.length > 0 && (

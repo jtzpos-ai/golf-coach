@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CLUBS } from '../../storage/db';
 import { AutoSaveField } from '../AutoSaveField';
+import { BackupCard, StorageCard } from './DataCards';
+import { GuideLink } from '../FilmingGuide';
 import type { User } from '../../storage/types';
 import { useStore } from '../store';
 
@@ -11,6 +12,11 @@ export function SettingsPage() {
       <h1>設定</h1>
       {users.map((u) => <UserCard key={u.id} user={u} />)}
 
+      <section class="card">
+        <h2>拍攝指引</h2>
+        <GuideLink />
+      </section>
+      <BackupCard />
       <StorageCard />
     </>
   );
@@ -68,25 +74,3 @@ function UserCard({ user }: { user: User }) {
   );
 }
 
-function StorageCard() {
-  const [usage, setUsage] = useState<string>('計算中…');
-  const [persisted, setPersisted] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    navigator.storage?.estimate?.().then(({ usage = 0, quota = 0 }) => {
-      const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
-      setUsage(`${mb(usage)} MB／可用 ${(quota / 1024 / 1024 / 1024).toFixed(1)} GB`);
-    });
-    navigator.storage?.persisted?.().then(setPersisted);
-  }, []);
-
-  return (
-    <section class="card">
-      <h2>儲存空間</h2>
-      <p>{usage}</p>
-      <p class="muted">
-        {persisted === null ? '' : persisted ? '✅ 資料已設為永久保存' : '⚠️ 資料尚未設為永久保存（加入主畫面後會改善）'}
-      </p>
-    </section>
-  );
-}

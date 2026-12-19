@@ -7,6 +7,7 @@ import { getSwing } from '../../storage/db';
 import type { Swing } from '../../storage/types';
 import { useStore } from '../store';
 import { ExportSheet } from './ExportSheet';
+import { StillsStage } from './StillsStage';
 import { SwingStage } from './SwingStage';
 import { useSwingMetrics } from './useSwingMetrics';
 
@@ -84,6 +85,8 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
         <button class="link" onClick={onBack}>‹ 返回</button>
         <span class="muted">{swing.club} · {swing.angle === 'dtl' ? '後方' : '正面'}{isBest ? ' · ⭐ 最佳' : ''}</span>
       </div>
+      {swing.video ? (
+        <>
       <SwingStage
         swing={swing} layers={layers} onVideo={setVideo} speed={speed} onPlayingChange={setPlaying}
         annotations={annotations} onTap={tool ? tap : undefined}
@@ -110,12 +113,16 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
           <button key={s} class={`chip ${s === speed ? 'on' : ''}`} onClick={() => setSpeed(s)}>{s}x</button>
         ))}
       </div>
+        </>
+      ) : <StillsStage swing={swing} layers={layers} />}
       <div class="chips center-row layer-chips">
         {LAYERS.map((l) => (
           <button key={l.id} class={`chip ${layers.has(l.id) ? 'on' : ''}`} onClick={() => toggleLayer(l.id)}>{l.label}</button>
         ))}
       </div>
       {(layers.has('hands') || layers.has('head') || layers.has('hips')) && <TraceLegend reference={layers.has('reference')} />}
+      {swing.video && (
+        <>
       <div class="chips center-row layer-chips">
         <button class={`chip ${tool === 'line' ? 'on' : ''}`} onClick={() => pickTool(tool === 'line' ? null : 'line')}>📏 畫線</button>
         <button class={`chip ${tool === 'angle' ? 'on' : ''}`} onClick={() => pickTool(tool === 'angle' ? null : 'angle')}>📐 量角度</button>
@@ -126,11 +133,13 @@ export function SwingViewer({ swing, onBack, onDelete, onCompare }: Props) {
           {tool === 'line' ? '在影片上點兩個點畫一條線' : '依序點三個點，中間那點是角度的頂點'}（已點 {pending.length}／{POINTS_NEEDED[tool]}）
         </p>
       )}
+        </>
+      )}
       {!pose && <p class="muted">這支揮桿還沒有姿勢資料。</p>}
 
       <div class="action-row">
         <button class={`secondary ${isBest ? 'on' : ''}`} onClick={markBest}>{isBest ? '⭐ 取消最佳揮桿' : '☆ 設為最佳揮桿'}</button>
-        <button class="secondary" onClick={onCompare}>並排比較</button>
+        {swing.video && <button class="secondary" onClick={onCompare}>並排比較</button>}
       </div>
       {swing.video && pose && (
         <button class="primary" style={{ marginTop: 10 }} onClick={() => { video?.pause(); setExporting(true); }}>

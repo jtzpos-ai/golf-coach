@@ -100,7 +100,7 @@ export function ImportFlow({ files, date: sessionDate, onClose }: {
       if (signal.aborted) return;
       const message = e instanceof NoGolferError
         ? '影片中找不到站在打擊位置的人。請確認全身入鏡。'
-        : `分析失敗：${e instanceof Error ? e.message : String(e)}`;
+        : describeError('分析失敗', e);
       setStep({ kind: 'error', message });
     });
     return () => abort.current.abort();
@@ -135,7 +135,7 @@ export function ImportFlow({ files, date: sessionDate, onClose }: {
       await refreshConsistency(db, session.id);
       onClose(kept.length);
     } catch (e) {
-      if (!signal.aborted) setStep({ kind: 'error', message: `儲存失敗：${e instanceof Error ? e.message : String(e)}` });
+      if (!signal.aborted) setStep({ kind: 'error', message: describeError('儲存失敗', e) });
     }
   }
 
@@ -238,4 +238,17 @@ function Progress({ value }: { value: number }) {
   return (
     <div class="progress"><div style={{ width: `${Math.round(Math.min(1, value) * 100)}%` }} /></div>
   );
+}
+
+/** Plain-language messages for the failures spec §10 lists. */
+function describeError(prefix: string, e: unknown): string {
+  const name = (e as { name?: string })?.name;
+  const text = e instanceof Error ? e.message : String(e);
+  if (name === 'QuotaExceededError' || /quota/i.test(text)) {
+    return '手機空間不足。請到「設定 → 儲存空間」刪除舊影片，或清出 iPhone 的空間後再試。';
+  }
+  if (/unsupported|not supported|no video track|影片裡沒有畫面軌|decode|codec|format/i.test(text)) {
+    return `這支影片的格式無法讀取。請用 iPhone 內建相機拍的影片（.MOV 或 .MP4）。（${text}）`;
+  }
+  return `${prefix}：${text}`;
 }
