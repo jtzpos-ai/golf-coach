@@ -2,8 +2,10 @@ import type { ClipPose } from '../pose/analyzeClip';
 import { MP_LANDMARKS, MP_STRIDE } from '../pose/landmarker';
 import type { SwingPhases } from '../phases/phases';
 import { drawSkeleton, frameAt } from './skeleton';
+import { keypointsAt } from '../pose/clipFrames';
+import { handLevel } from '../metrics/handLevel';
 
-export type Layer = 'skeleton' | 'hands' | 'head' | 'hips' | 'reference';
+export type Layer = 'skeleton' | 'hands' | 'head' | 'hips' | 'reference' | 'handLevel';
 
 export const LAYERS: { id: Layer; label: string }[] = [
   { id: 'skeleton', label: '骨架' },
@@ -11,6 +13,7 @@ export const LAYERS: { id: Layer; label: string }[] = [
   { id: 'head', label: '頭部軌跡' },
   { id: 'hips', label: '臀部軌跡' },
   { id: 'reference', label: '站位參考線' },
+  { id: 'handLevel', label: '頂點手高' },
 ];
 
 /** Trace colors per swing segment. */
@@ -79,6 +82,60 @@ export function drawOverlay(
   if (layers.has('hands')) trace(IDX.hands, 4);
 
   if (layers.has('skeleton')) drawSkeleton(ctx, pose.landmarks, frame, false);
+  if (layers.has('handLevel') && phases) drawHandLevel(ctx, pose, phases, time, frame, scale);
+}
+
+/** Seconds around the top during which the hand-height band is shown. */
+const HAND_LEVEL_LEAD = 0.3, HAND_LEVEL_TAIL = 0.15;
+
+/**
+ * Near the top: the tilted shoulder line, the parallel ear line, the band
+ * between them (the coach's target) and the hands, green inside, red outside.
+ */
+function drawHandLevel(
+  ctx: CanvasRenderingContext2D, pose: ClipPose, phases: SwingPhases, time: number, frame: number, scale: number,
+): void {
+  const end = (phases.downswingStart ?? phases.top) + HAND_LEVEL_TAIL;
+  if (time < phases.top - HAND_LEVEL_LEAD || time > end) return;
+  const L = handLevel(keypointsAt(pose, frame), pose.aspect);
+  if (!L) return;
+  const { width: w, height: h } = ctx.canvas;
+  const A = pose.aspect;
+  // aspect-corrected units → canvas pixels
+  const px = (p: P) => ({ x: (p.x / A) * w, y: p.y * h });
+  const far = 2; // long enough to cross the frame
+  const at = (p: P, t: number, n = 0) => px({
+    x: p.x + L.along.x * t + L.normal.x * n, y: p.y + L.along.y * t + L.normal.y * n,
+  });
+  const s0 = L.lShoulder;
+
+  ctx.save();
+  const band = [at(s0, -far), at(s0, far), at(s0, far, L.band), at(s0, -far, L.band)];
+  ctx.fillStyle = 'rgba(80, 200, 120, 0.28)';
+  ctx.beginPath(); ctx.moveTo(band[0].x, band[0].y); band.slice(1).forEach((p) => ctx.lineTo(p.x, p.y)); ctx.fill();
+  const line = (n: number, color: string) => {
+    const a = at(s0, -far, n), b = at(s0, far, n);
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5 * scale;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  };
+  line(0, '#4f8ef7');
+  line(L.band, '#f5a524');
+
+  const ok = L.level >= 0 && L.level <= 1;
+  const hp = px(L.hands);
+  ctx.fillStyle = ok ? '#22c55e' : '#ef4444';
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * scale;
+  ctx.beginPath(); ctx.arc(hp.x, hp.y, 7 * scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  const label = `手高 ${L.level.toFixed(2)} ${ok ? '✓' : L.level < 0 ? '太低' : '太高'}`;
+  ctx.font = `700 ${15 * scale}px -apple-system, "PingFang TC", sans-serif`;
+  const tw = ctx.measureText(label).width;
+  const lx = Math.min(Math.max(hp.x + 12 * scale, 4), w - tw - 14 * scale), ly = Math.max(hp.y - 14 * scale, 20 * scale);
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(lx - 5 * scale, ly - 15 * scale, tw + 10 * scale, 21 * scale);
+  ctx.fillStyle = ok ? '#86efac' : '#fca5a5';
+  ctx.fillText(label, lx, ly);
+  ctx.restore();
 }
 
 /**

@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { consistency } from '../consistency/consistency';
 import { trackIssues } from '../issues/issues';
+import { METRICS_VERSION } from '../metrics/version';
 import type {
   AppSettings, Issue, Session, Swing, TimelineEvent, User,
 } from './types';
@@ -63,7 +64,7 @@ async function seed(db: DB): Promise<void> {
   await tx.objectStore('users').put(junho);
   await tx.objectStore('users').put(bernice);
   await tx.objectStore('settings').put(
-    { currentUserId: junho.id, lastRange: '' },
+    { currentUserId: junho.id, lastRange: '', metricsVersion: METRICS_VERSION },
     SETTINGS_KEY,
   );
   await tx.done;

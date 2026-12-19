@@ -1,5 +1,6 @@
 import { computeMetrics } from '../metrics/metrics';
 import { clipFrames } from '../pose/clipFrames';
+import { METRICS_VERSION } from '../metrics/version';
 import { refreshConsistency, type DB } from './db';
 
 /**
@@ -22,4 +23,14 @@ export async function recomputeUserMetrics(db: DB, userId: string): Promise<numb
   }
   for (const id of sessions) await refreshConsistency(db, id);
   return swings.length;
+}
+
+
+/** On start-up: bring every user's stored metrics up to the current formulas. */
+export async function migrateMetrics(db: DB): Promise<boolean> {
+  const settings = await db.get('settings', 'app');
+  if (!settings || (settings.metricsVersion ?? 1) >= METRICS_VERSION) return false;
+  for (const u of await db.getAll('users')) await recomputeUserMetrics(db, u.id);
+  await db.put('settings', { ...settings, metricsVersion: METRICS_VERSION }, 'app');
+  return true;
 }

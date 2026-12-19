@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import { recomputeUserMetrics } from '../storage/recompute';
+import { migrateMetrics, recomputeUserMetrics } from '../storage/recompute';
 import * as storage from '../storage/db';
 import type { AppSettings, User } from '../storage/types';
 import { StoreContext, type AppStore } from './store';
@@ -28,6 +28,7 @@ export function App() {
   useEffect(() => {
     (async () => {
       const db = await storage.openGolfDB();
+      await migrateMetrics(db);
       setUsers(await storage.listUsers(db));
       setSettings(await storage.getSettings(db));
       setDb(db);

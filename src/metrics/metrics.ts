@@ -1,10 +1,11 @@
 import type { PhaseFrame, SwingPhases } from '../phases/phases';
 import type { JointName, Keypoints } from '../pose/types';
 import type { CameraAngle, Handedness } from '../storage/types';
+import { handLevel } from './handLevel';
 
 export type MetricId =
   // common
-  | 'tempoRatio' | 'backswingSec' | 'topPauseSec' | 'downswingSec'
+  | 'tempoRatio' | 'backswingSec' | 'topPauseSec' | 'downswingSec' | 'topHandLevel'
   // down the line
   | 'spineAngleAddress' | 'spineAngleChange' | 'hipThrustCm' | 'headRiseTopCm' | 'headRiseImpactCm'
   | 'handPathCm' | 'rightKneeStraighten'
@@ -80,7 +81,7 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
   const m: Metrics = {};
   const put = (id: MetricId, value: number | null, conf: number) => {
     if (value === null || !Number.isFinite(value)) return;
-    m[id] = { value: round(value, id.endsWith('Sec') ? 2 : 1), reliable: conf >= MIN_CONF };
+    m[id] = { value: round(value, id.endsWith('Sec') || id === 'topHandLevel' ? 2 : 1), reliable: conf >= MIN_CONF };
   };
 
   // Common: tempo
@@ -92,6 +93,16 @@ export function computeMetrics(frames: PhaseFrame[], phases: SwingPhases, ctx: M
   put('topPauseSec', downStart - phases.top, 1);
   put('downswingSec', down, 1);
   if (down > 0) put('tempoRatio', back / down, 1);
+
+  // Hand height at the top across the tilted shoulder line (coach: between shoulder and ear).
+  // Median of the top frame and two on each side: a single frame can be a few pixels off.
+  const iTop = frameIndexAt(frames, phases.top);
+  const levels = frames.slice(Math.max(0, iTop - 2), iTop + 3)
+    .map((f) => handLevel(f.kp, A)).filter((x) => x !== null);
+  if (levels.length >= 3) {
+    const sorted = levels.map((x) => x.level).sort((a, b) => a - b);
+    put('topHandLevel', sorted[Math.floor(sorted.length / 2)], Math.min(...levels.map((x) => x.conf)));
+  }
 
   // Scale: centimetres per aspect-corrected unit, from torso length at address.
   const sA = mid(kAddr, 'lShoulder', 'rShoulder', A), hA = mid(kAddr, 'lHip', 'rHip', A);

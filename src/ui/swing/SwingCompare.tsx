@@ -8,7 +8,7 @@ import { SwingStage } from './SwingStage';
 import { metricIdsFor, PHASES } from './SwingViewer';
 import { useSwingMetrics } from './useSwingMetrics';
 
-const LAYERS: ReadonlySet<Layer> = new Set<Layer>(['skeleton', 'hands']);
+const LAYERS: ReadonlySet<Layer> = new Set<Layer>(['skeleton', 'hands', 'handLevel']);
 const SPEEDS = [0.25, 0.5, 1];
 
 interface Props {

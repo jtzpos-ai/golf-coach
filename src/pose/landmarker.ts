@@ -6,7 +6,7 @@ export type RunningMode = 'IMAGE' | 'VIDEO';
 
 /** MediaPipe Pose landmark indices for the joints we use. */
 export const MP_INDEX: Record<JointName, number> = {
-  nose: 0,
+  nose: 0, lEar: 7, rEar: 8,
   lShoulder: 11, rShoulder: 12, lElbow: 13, rElbow: 14, lWrist: 15, rWrist: 16,
   lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnkle: 27, rAnkle: 28,
 };

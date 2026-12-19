@@ -89,4 +89,6 @@ export interface TimelineEvent {
 export interface AppSettings {
   currentUserId: string;
   lastRange: string;
+  /** Version of the metric formulas the stored metrics were computed with. */
+  metricsVersion?: number;
 }

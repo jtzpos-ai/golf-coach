@@ -30,6 +30,12 @@ export const THRESHOLDS: Threshold[] = [
     ideal: { min: 2.7, max: 3.3, text: '節奏第一次達到約 3:1' },
   },
   { metric: 'topPauseSec', angles: BOTH, bounds: [{ side: 'high', limit: 0.25, name: '頂點停頓太久' }] },
+  {
+    // Coach (Junho): hands at the top between the shoulder and the ear.
+    metric: 'topHandLevel', angles: BOTH,
+    bounds: [{ side: 'low', limit: 0, name: '上桿手不夠高' }, { side: 'high', limit: 1, name: '上桿手太高' }],
+    ideal: { min: 0.3, max: 0.7, text: '上桿手高第一次穩定在肩膀和耳朵中間' },
+  },
 
   {
     metric: 'spineAngleAddress', angles: ['dtl'],

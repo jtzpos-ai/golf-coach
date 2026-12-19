@@ -2,7 +2,7 @@
 export interface Point { x: number; y: number; c: number }
 
 export type JointName =
-  | 'nose'
+  | 'nose' | 'lEar' | 'rEar'
   | 'lShoulder' | 'rShoulder' | 'lElbow' | 'rElbow' | 'lWrist' | 'rWrist'
   | 'lHip' | 'rHip' | 'lKnee' | 'rKnee' | 'lAnkle' | 'rAnkle';
 

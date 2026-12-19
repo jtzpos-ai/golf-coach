@@ -37,3 +37,15 @@ describe('recomputeUserMetrics', () => {
     expect((await listIssues(db, u.id)).map((i) => i.metric)).toContain('headRiseImpactCm');
   });
 });
+
+describe('migrateMetrics', () => {
+  it('recomputes once when stored metrics are from older formulas', async () => {
+    const { migrateMetrics } = await import('./recompute');
+    const { openGolfDB, newId, updateSettings } = await import('./db');
+    const db = await openGolfDB(`migrate-${newId()}`);
+    expect(await migrateMetrics(db)).toBe(false); // fresh install is current
+    await updateSettings(db, { metricsVersion: 1 });
+    expect(await migrateMetrics(db)).toBe(true);
+    expect(await migrateMetrics(db)).toBe(false);
+  });
+});

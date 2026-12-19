@@ -15,6 +15,7 @@ export const METRICS: Record<MetricId, MetricDef> = {
   backswingSec: { label: '上桿時間', unit: 's', angles: ['dtl', 'faceOn'], help: '從站位到上桿頂點' },
   topPauseSec: { label: '頂點停頓', unit: 's', angles: ['dtl', 'faceOn'], help: '上桿到頂後停住多久才開始下桿' },
   downswingSec: { label: '下桿時間', unit: 's', angles: ['dtl', 'faceOn'], help: '從開始下桿到擊球' },
+  topHandLevel: { label: '上桿頂點手高', unit: '', angles: ['dtl', 'faceOn'], help: '沿著傾斜的肩膀線量：0＝肩膀線，1＝耳朵線，負值＝低於肩膀' },
 
   spineAngleAddress: { label: '站位脊椎前傾', unit: '°', angles: ['dtl'], help: '準備姿勢上身往前彎的角度' },
   spineAngleChange: { label: '擊球時脊椎角度變化', unit: '°', angles: ['dtl'], help: '負值＝身體站起來了' },

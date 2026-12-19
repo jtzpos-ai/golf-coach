@@ -18,7 +18,7 @@ export const PHASES = [
   { key: 'impact', label: '擊球' },
   { key: 'finish', label: '收桿' },
 ] as const;
-export const DEFAULT_LAYERS: Layer[] = ['skeleton', 'hands', 'reference'];
+export const DEFAULT_LAYERS: Layer[] = ['skeleton', 'hands', 'reference', 'handLevel'];
 
 interface Props {
   swing: Swing;
